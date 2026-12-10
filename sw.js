@@ -1,6 +1,6 @@
-const CACHE = 'erk-saha-v3';
+const CACHE = 'erk-saha-v4';
 const FILES = ['./', './index.html', './manifest.json', './xlsx.mini.min.js',
-  './icon-192.png', './icon-512.png', './apple-touch-icon.png', './hedef-listesi.xlsx', './fiyat-listesi.xlsx'];
+  './icon-192.png', './icon-512.png', './apple-touch-icon.png', './hedef-listesi.xlsx', './fiyat-listesi.xlsx', './veri.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

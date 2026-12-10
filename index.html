@@ -403,7 +403,7 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.2</p></div>`;
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.3</p></div>`;
   m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else S.discounts[i.dataset.disc] = num(i.value); save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
@@ -732,18 +732,19 @@ $('#fileImport').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value=''; if(!file) return;
   importFirms(file, file.name);
 });
-async function importFirms(file, fileName){
+async function importFirms(file, fileName, quiet){
+  const ask = (m, d) => quiet ? null : prompt(m, d);
   try {
     const rows = await readRows(file);
     if (!rows.length){ alert('Dosyada satır bulunamadı.'); return; }
     const headers = [...new Set(rows.flatMap(r=>Object.keys(r)))].filter(h=>h!=='__sheet');
     const map = mapHeaders(headers, HEADER_MAP);
     if (!Object.values(map).includes('ad')){
-      const pick = prompt('Firma adı sütunu bulunamadı. Hangi sütun firma adı?\n\n' + headers.map((h,i)=>`${i+1}) ${h}`).join('\n'), '1');
+      const pick = ask('Firma adı sütunu bulunamadı. Hangi sütun firma adı?\n\n' + headers.map((h,i)=>`${i+1}) ${h}`).join('\n'), '1');
       const i = parseInt(pick,10)-1; if (!(i>=0 && i<headers.length)) return;
       map[headers[i]] = 'ad';
     }
-    const defCity = Object.values(map).includes('sehir') ? '' : (prompt('Dosyada şehir sütunu yok. Bu listedeki firmaların şehri nedir? (boş bırakabilirsin)', /istanbul/i.test(fileName)?'İstanbul':/izmir/i.test(fileName)?'İzmir':'') || '');
+    const defCity = Object.values(map).includes('sehir') ? '' : (ask('Dosyada şehir sütunu yok. Bu listedeki firmaların şehri nedir? (boş bırakabilirsin)', /istanbul/i.test(fileName)?'İstanbul':/izmir/i.test(fileName)?'İzmir':'') || '');
     const idx = new Map(db.firms.map(f => [norm(f.ad)+'|'+norm(f.sehir), f]));
     let added=0, updated=0, skipped=0;
     for (const r of rows){
@@ -762,7 +763,7 @@ async function importFirms(file, fileName){
         ex.ekstra = Object.assign({}, f.ekstra, ex.ekstra); updated++;
       } else { db.firms.push(f); idx.set(key,f); added++; }
     }
-    save(); fillFilters(); tab='list'; render();
+    save(); fillFilters(); if (quiet) { render(); return {added, updated}; } tab='list'; render();
     alert(`İçe aktarma tamam.\n\nYeni: ${added}\nZaten vardı: ${updated}\nAdı boş atlanan: ${skipped}\n\nSütunlar:\n` + headers.map(h=>`${h} → ${map[h]||'ek bilgi'}`).join('\n'));
   } catch(err){ alert('Dosya okunamadı: ' + err.message); }
 }
@@ -771,7 +772,7 @@ $('#filePrice').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value=''; if(!file) return;
   importPrices(file, file.name);
 });
-async function importPrices(file, fileName){
+async function importPrices(file, fileName, quiet){
   try {
     const rows = await readRows(file);
     if (!rows.length){ alert('Dosyada satır bulunamadı.'); return; }
@@ -781,7 +782,7 @@ async function importPrices(file, fileName){
     if (!inv.fiyat){ alert('Fiyat sütunu bulunamadı. Başlıklar: ' + headers.join(', ')); return; }
     if (!inv.ad && !inv.kod){ alert('Ürün adı veya kodu sütunu bulunamadı.'); return; }
     let defBrand = '';
-    if (!inv.marka) defBrand = prompt('Dosyada marka sütunu yok. Bu liste hangi marka? (boş bırakırsan sayfa adı kullanılır)', fileName.replace(/\.\w+$/,'')) || '';
+    if (!inv.marka && !quiet) defBrand = prompt('Dosyada marka sütunu yok. Bu liste hangi marka? (boş bırakırsan sayfa adı kullanılır)', fileName.replace(/\.\w+$/,'')) || '';
     const items = rows.map(r => ({
       marka: String(inv.marka ? r[inv.marka] : (defBrand || r.__sheet)).trim(),
       kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
@@ -790,6 +791,7 @@ async function importPrices(file, fileName){
     const newBrands = new Set(items.map(x=>x.marka));
     prices.items = prices.items.filter(x => !newBrands.has(x.marka)).concat(items);
     prices.updated = today(); savePrices(); render();
+    if (quiet) return {items: items.length};
     alert(`Fiyat listesi yüklendi.\n\n${items.length} ürün, markalar: ${[...newBrands].join(', ')}\n\nSütunlar:\n` + headers.map(h=>`${h} → ${map[h]||'—'}`).join('\n'));
   } catch(err){ alert('Dosya okunamadı: ' + err.message); }
 }
@@ -870,6 +872,33 @@ $('#fSort').addEventListener('input', async () => { if ($('#fSort').value==='nea
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateDue(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 fillFilters(); render();
+
+/* ---------- Otomatik veri güncelleme ----------
+   veri.json'daki "surum" değişince hedef listesi, fiyatlar ve kataloglar
+   internet varken uygulama açılışında kendiliğinden yüklenir.
+   Sahada girilen durumlar, notlar ve ziyaretler korunur. */
+async function autoUpdate(){
+  if (!navigator.onLine) return;
+  try {
+    const r = await fetch('veri.json', {cache:'no-cache'}); if (!r.ok) return;
+    const v = await r.json(); if (!v.surum || v.surum === db.settings.dataVer) return;
+    const get = async f => { const x = await fetch(f, {cache:'no-cache'}); if (!x.ok) throw new Error(f); return x.arrayBuffer(); };
+    let msg = [];
+    if (v.hedef){ const res = await importFirms(await get(v.hedef), v.hedef, true); if (res && res.added) msg.push(res.added + ' yeni nokta'); }
+    if (v.fiyat){ const res = await importPrices(await get(v.fiyat), v.fiyat, true); if (res) msg.push('fiyatlar'); }
+    if (Array.isArray(v.kataloglar)){
+      for (const c of v.kataloglar){ if (!c.marka) continue;
+        const ex = db.settings.catalogs.find(x => norm(x.marka) === norm(c.marka));
+        if (ex) ex.url = c.url || ex.url; else db.settings.catalogs.push({marka:c.marka, url:c.url||''}); }
+      db.settings.catalogs = db.settings.catalogs.filter(c => c.marka && !/^Örnek Marka/.test(c.marka));
+      if (v.kataloglar.length) msg.push('kataloglar');
+    }
+    if (v.iskontolar) for (const [b,d] of Object.entries(v.iskontolar)) if (db.settings.discounts[b] === undefined) db.settings.discounts[b] = d;
+    db.settings.dataVer = v.surum; save(); fillFilters(); render();
+    toast('Listeler güncellendi' + (msg.length ? ': ' + msg.join(', ') : ''));
+  } catch(e){ console.warn('Otomatik güncelleme başarısız', e); }
+}
+autoUpdate();
 </script>
 </body>
 </html>
