@@ -318,7 +318,9 @@ function render(){
   if (tab==='list'){
     if (!db.firms.length){ m.innerHTML = `<div class="empty"><p>Henüz firma yok.</p><p>Ayarlar sekmesinden Excel/CSV hedef listesini içe aktar ya da örnek veriyle dene.</p><button class="btn" onclick="tab='settings';render()">Ayarlara git</button></div>`; return; }
     const r = filtered();
-    m.innerHTML = `<div class="count">${r.length} / ${db.firms.length} firma</div>` + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
+    const routable = r.filter(f=>!f.pasif && f.durum==='yeni').length;
+    m.innerHTML = `<div class="count">${r.length} / ${db.firms.length} firma</div>`
+      + (routable && routable <= 80 ? `<button class="btn full" id="routeBtn" style="margin-bottom:10px">🧭 Bu ${routable} noktayı en kısa yola göre sırala</button>` : (routable > 80 ? `<div class="hint" style="margin:0 4px 8px">🧭 Rut sıralaması için rut günü ya da ilçe seç (en fazla 80 nokta).</div>` : '')) + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
   }
   else if (tab==='today'){
     const t = today();
@@ -403,7 +405,7 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.3</p></div>`;
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.4</p></div>`;
   m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else S.discounts[i.dataset.disc] = num(i.value); save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
@@ -657,7 +659,87 @@ function icsReminder(f){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
-function closeSheet(){ $('#sheet').classList.remove('open'); fillFilters(); render(); }
+function closeSheet(){ if (route.list) { renderRoute(); return; } $('#sheet').classList.remove('open'); fillFilters(); render(); }
+
+/* ---------- Rut sırası: en az km ----------
+   Koordinatı olmayan noktalar telefonda bir kez adresle konuma çevrilir (OpenStreetMap),
+   sonra cihazda saklanır. Sıra: mevcut konumdan en yakın komşu + 2-opt iyileştirme. */
+const route = {list:null, start:null, km:0};
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const hav = (a,b) => { const R=6371, t=x=>x*Math.PI/180, dp=t(b[0]-a[0]), dl=t(b[1]-a[1]); const h=Math.sin(dp/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dl/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+const ll = f => [+f.lat, +f.lng];
+async function geocodeOne(f){
+  const parts = String(f.adres||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const noNum = String(f.adres||'').replace(/\b(No|D|Kat)\s*:?\s*[\w\/-]+/gi,'').replace(/\d+\/?\w*/g,'').replace(/\s+,/g,',');
+  const tries = [
+    [f.adres, f.ilce, f.sehir].filter(Boolean).join(', '),
+    [noNum, f.ilce, f.sehir].filter(Boolean).join(', '),
+    [parts[0], f.ilce, f.sehir].filter(Boolean).join(', '),
+    [f.ad, f.ilce, f.sehir].filter(Boolean).join(', '),
+  ];
+  for (const q of [...new Set(tries)]){
+    if (!q) continue;
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q));
+      await sleep(1100); // kullanım kuralı: saniyede en fazla 1 istek
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j[0]){ f.lat = (+j[0].lat).toFixed(5); f.lng = (+j[0].lon).toFixed(5); f.geo = 'adres'; return true; }
+    } catch(e){ await sleep(1100); }
+  }
+  f.geo = 'bulunamadi'; return false;
+}
+function solve(start, pts){
+  // en yakın komşu
+  const left = pts.slice(), order = []; let cur = start;
+  while (left.length){ let bi=0, bd=1e9; left.forEach((f,i)=>{ const d=hav(cur,ll(f)); if(d<bd){bd=d;bi=i;} }); cur = ll(left[bi]); order.push(left.splice(bi,1)[0]); }
+  // 2-opt (açık rota, başlangıç sabit)
+  const P = [start, ...order.map(ll)], n = P.length;
+  const idx = [...Array(n).keys()];
+  const d = (i,j) => hav(P[idx[i]], P[idx[j]]);
+  let improved = true, guard = 0;
+  while (improved && guard++ < 50){ improved = false;
+    for (let i=1;i<n-1;i++) for (let k=i+1;k<n;k++){
+      const before = d(i-1,i) + (k<n-1 ? d(k,k+1) : 0), after = d(i-1,k) + (k<n-1 ? d(i,k+1) : 0);
+      if (after + 1e-9 < before){ idx.splice(i, k-i+1, ...idx.slice(i,k+1).reverse()); improved = true; }
+    } }
+  return idx.slice(1).map(i=>order[i-1]);
+}
+async function buildRoute(){
+  const pts = filtered().filter(f=>!f.pasif && f.durum==='yeni');
+  const sh = $('#sheet'); sh.classList.add('open'); sh.scrollTop = 0;
+  sh.innerHTML = `<div class="top"><button class="btn sec" id="rClose">‹ Geri</button></div><h2>🧭 Rut sırası</h2><div class="card" id="rProg">Konumun alınıyor…</div>`;
+  $('#rClose').onclick = () => { route.list = null; closeSheet(); };
+  const pos = await getPos();
+  if (!pos){ $('#rProg').innerHTML = 'Konum alınamadı. iPhone Ayarlar → Gizlilik → Konum Servisleri → Safari Web Siteleri: "Kullanırken" olmalı.'; return; }
+  const start = pos.split(',').map(Number);
+  const need = pts.filter(f=>!(f.lat && f.lng) && f.geo !== 'bulunamadi');
+  for (let i=0;i<need.length;i++){
+    if (!route.list && !$('#rProg')) return;
+    $('#rProg').innerHTML = `Adresler konuma çevriliyor: <b>${i+1} / ${need.length}</b><br><span class="hint">Sadece ilk seferde yapılır, sonra telefonda saklanır. İnternet gerekli.</span>`;
+    await geocodeOne(need[i]); if (i % 5 === 4) save();
+  }
+  save();
+  const ok = pts.filter(f=>f.lat && f.lng), miss = pts.filter(f=>!(f.lat && f.lng));
+  route.start = start; route.list = solve(start, ok); route.miss = miss;
+  route.km = route.list.reduce((a,f,i)=>a + hav(i? ll(route.list[i-1]) : start, ll(f)), 0);
+  renderRoute();
+}
+function renderRoute(){
+  const L = route.list, sh = $('#sheet'); sh.classList.add('open');
+  const legs = []; for (let i=0;i<L.length;i+=10) legs.push(L.slice(i,i+10));
+  const gm = (from, stops) => { const dest = stops[stops.length-1], wp = stops.slice(0,-1);
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving' + (from?'&origin='+from.join(','):'') + '&destination=' + dest.lat + ',' + dest.lng + (wp.length?'&waypoints=' + encodeURIComponent(wp.map(f=>f.lat+','+f.lng).join('|')):''); };
+  sh.innerHTML = `<div class="top"><button class="btn sec" id="rClose">‹ Kapat</button><button class="btn sec" id="rRe">↻ Yeniden hesapla</button></div>
+    <h2>🧭 Rut sırası</h2>
+    <div class="banner">${L.length} nokta · yaklaşık <b>${fmtKm(route.km*1.3)}</b> yol (kuş uçuşu ${fmtKm(route.km)})</div>
+    ${legs.map((g,i)=>`<a class="btn full wa" style="margin:4px 0;background:#4285f4" href="${gm(i? [+legs[i-1].at(-1).lat, +legs[i-1].at(-1).lng] : route.start, g)}">🗺 Google Haritalar rotası ${legs.length>1?`${i*10+1}–${i*10+g.length}`:''}</a>`).join('')}
+    ${L.map((f,i)=>`<div class="card firm" data-rid="${f.id}" style="margin-top:8px"><div style="font-weight:700;font-size:20px;color:var(--p);min-width:30px">${i+1}</div><div class="b"><div class="n">${f.oncelik?`[${esc(f.oncelik)}] `:''}${esc(f.ad)}</div><div class="m">${fmtKm(hav(i?ll(L[i-1]):route.start, ll(f)))} · ${esc([f.ilce, f.ekstra&&f.ekstra['Semt']].filter(Boolean).join(' / '))}${f.ekstra&&f.ekstra['İdeal Ziyaret Saati']?' · 🕑 '+esc(f.ekstra['İdeal Ziyaret Saati']):''}</div><div class="m">${badges(f)}</div></div></div>`).join('')}
+    ${route.miss.length?`<h3>Konumu bulunamayanlar (${route.miss.length})</h3><p class="hint">Adresi haritada bulunamadı. Ziyarette kartı açıp "Düzenle → Bulunduğum konumu al" dersen bir dahaki sefere sıraya girer.</p>`+route.miss.map(f=>`<div class="card firm" data-rid="${f.id}"><div class="b"><div class="n">${esc(f.ad)}</div><div class="m">${esc(f.adres||'')}</div></div></div>`).join(''):''}`;
+  $('#rClose').onclick = () => { route.list = null; closeSheet(); };
+  $('#rRe').onclick = () => { route.list = null; buildRoute(); };
+  sh.querySelectorAll('[data-rid]').forEach(c => c.onclick = () => openFirm(c.dataset.rid));
+}
 
 function editFirm(id){
   const isNew = !id;
@@ -866,7 +948,7 @@ function loadSample(){
 
 /* ---------- Olaylar ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; window.scrollTo(0,0); render(); });
-$('#main').addEventListener('click', e => { const c = e.target.closest('.firm'); if (c) openFirm(c.dataset.id); });
+$('#main').addEventListener('click', e => { if (e.target.id==='routeBtn'){ buildRoute(); return; } const c = e.target.closest('.firm'); if (c) openFirm(c.dataset.id); });
 $('#fab').onclick = () => editFirm(null);
 $('#fSort').addEventListener('input', async () => { if ($('#fSort').value==='near'){ const p = await getPos(); if (!p){ alert('Konum alınamadı. iPhone Ayarlar > Gizlilik > Konum Servisleri > Safari açık olmalı.'); return; } myPos = p.split(',').map(Number); } render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateDue(); });
