@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ERK Saha">
+<meta name="theme-color" content="#0f4c81">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<title>ERK Saha Takip</title>
+<style>
+:root{--p:#0f4c81;--bg:#f4f6f9;--card:#fff;--tx:#1b2330;--mut:#6b7686;--bd:#e2e6ec;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;padding:calc(10px + var(--safe-t)) 14px 10px}
+header h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+header h1 small{font-weight:400;opacity:.8;font-size:13px}
+input,select,textarea,button{font:inherit}
+input[type=search],input[type=text],input[type=tel],input[type=date],input[type=number],input[type=url],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx);font-size:16px}
+header input[type=search]{border:0}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.filters select{flex:1 1 30%;min-width:0;padding:7px 8px;font-size:14px;border:0}
+main{padding:10px 10px calc(80px + var(--safe-b))}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.firm{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.firm.pasif{opacity:.55}
+.firm .b{flex:1;min-width:0}
+.firm .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.firm .m{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;color:#fff;white-space:nowrap}
+.due{color:#c0392b;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--bd);padding-bottom:var(--safe-b);z-index:6}
+nav button{flex:1;border:0;background:none;padding:9px 0 7px;font-size:12px;color:var(--mut);position:relative}
+nav button b{display:block;font-size:20px;line-height:1.1}
+nav button.on{color:var(--p);font-weight:600}
+nav .cnt{position:absolute;top:4px;left:55%;background:#c0392b;color:#fff;border-radius:10px;font-size:11px;padding:0 6px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:11px 14px;background:var(--p);color:#fff;font-weight:600;text-decoration:none;cursor:pointer;text-align:center}
+.btn.sec{background:#e8eef5;color:var(--p)}
+.btn.red{background:#fbe9e7;color:#c0392b}
+.btn.wa{background:#25d366;color:#fff}
+.btn.full{width:100%}
+.row{display:flex;gap:8px;margin:8px 0}
+.row>*{flex:1}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto;padding:calc(12px + var(--safe-t)) 12px calc(24px + var(--safe-b));display:none}
+.sheet.open{display:block}
+.sheet .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.sheet h2{margin:0;font-size:20px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.chk{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:15px;margin:8px 0}
+.chk input{width:22px;height:22px;flex:none}
+.stgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stgrid button{border:2px solid transparent;border-radius:10px;padding:12px 6px;font-size:14px;font-weight:600;color:#fff;opacity:.4}
+.stgrid button.on{opacity:1;border-color:#1b2330}
+.kv{font-size:14px;margin:3px 0}.kv span{color:var(--mut)}
+.visit{border-left:3px solid var(--p);padding:4px 10px;margin:8px 0;font-size:14px;white-space:pre-wrap}
+.visit .d{color:var(--mut);font-size:12px;white-space:normal}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#fff;border-radius:12px;padding:12px;border-left:6px solid}
+.stat b{font-size:24px;display:block}
+.empty{text-align:center;color:var(--mut);padding:40px 20px}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:#1b2330;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:20;display:none;max-width:90%}
+.count{font-size:13px;color:var(--mut);margin:2px 4px 8px}
+table.mini{width:100%;border-collapse:collapse;font-size:14px}
+table.mini td,table.mini th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+table.mini .r{text-align:right;white-space:nowrap}
+.hint{font-size:13px;color:var(--mut)}
+.panel{background:#fff;border:2px solid var(--p);border-radius:12px;padding:12px;margin-top:10px}
+.banner{background:#fff4e5;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.banner.gray{background:#eceff3}
+#fab{position:fixed;right:16px;bottom:calc(72px + var(--safe-b));width:54px;height:54px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:7}
+.prod{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.prod .pn{flex:1;min-width:0}
+.prod input[type=number]{width:64px;padding:6px;text-align:center}
+.prod input[type=checkbox]{width:22px;height:22px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ERK Saha Takip <small id="repName"></small></h1>
+  <div id="listControls">
+    <input type="search" id="q" placeholder="Firma, ilçe, yetkili, telefon ara…" autocomplete="off">
+    <div class="filters">
+      <select id="fCity"></select>
+      <select id="fDist"></select>
+      <select id="fStage"></select>
+      <select id="fActive">
+        <option value="aktif">Aktifler</option>
+        <option value="pasif">Pasifler</option>
+        <option value="">Hepsi</option>
+      </select>
+      <select id="fRut"></select>
+      <select id="fSrc">
+        <option value="">Liste + saha</option>
+        <option value="liste">Sadece listeden</option>
+        <option value="saha">Sahadan eklenen</option>
+      </select>
+      <select id="fSort">
+        <option value="ad">A-Z</option>
+        <option value="near">📍 Yakınımdakiler</option>
+        <option value="next">Hatırlatma tarihi</option>
+        <option value="last">Son ziyaret</option>
+        <option value="prio">Öncelik</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main id="main"></main>
+<button class="btn" id="fab" title="Listede olmayan yeni nokta ekle">+</button>
+
+<nav>
+  <button data-tab="list" class="on"><b>☰</b>Liste</button>
+  <button data-tab="today"><b>🔔</b>Hatırlatma<span class="cnt" id="dueCnt" hidden></span></button>
+  <button data-tab="stats"><b>📊</b>Özet</button>
+  <button data-tab="settings"><b>⚙︎</b>Ayarlar</button>
+</nav>
+
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileImport" accept=".xlsx,.xls,.csv" hidden>
+<input type="file" id="filePrice" accept=".xlsx,.xls,.csv" hidden>
+<input type="file" id="fileRestore" accept=".json,application/json" hidden>
+
+<script src="xlsx.mini.min.js"></script>
+<script>
+'use strict';
+/* =================== AYARLANABİLİR BÖLÜM =================== */
+// 1. aşama: Ziyaret
+const VISIT_ST = [
+  {k:'yeni',    t:'Ziyaret edilmedi', c:'#8a94a6'},
+  {k:'ziyaret', t:'Ziyaret edildi',   c:'#2980b9'},
+];
+// 2. aşama: Ziyaret edildiyse sonuç
+const RESULT_ST = [
+  {k:'istenmiyor', t:'İstenmiyor',              c:'#c0392b', ic:'✕'},
+  {k:'yetkiliyok', t:'Yetkili yok',             c:'#e67e22', ic:'⏳'},
+  {k:'katalog',    t:'Numune / katalog istendi',c:'#16a085', ic:'📚'},
+  {k:'teklif',     t:'Fiyat teklifi',           c:'#8e44ad', ic:'💰'},
+  {k:'siparis',    t:'Sipariş alındı',          c:'#27ae60', ic:'✓'},
+];
+const REMIND_DAYS = 7;            // "Yetkili yok" sonrası hatırlatma (gün)
+const PRIORITIES = ['', 'A', 'B', 'C'];
+// Hedef listesi Excel başlıkları -> uygulama alanları
+const HEADER_MAP = {
+  ad:      ['firma','firma adi','unvan','ünvan','sirket','şirket','musteri','müşteri','isletme','işletme','ad','adi','name','company','bayi'],
+  sehir:   ['sehir','şehir','il','city'],
+  ilce:    ['ilce','ilçe','semt','bolge','bölge','district'],
+  adres:   ['adres','acik adres','açık adres','address'],
+  telefon: ['telefon','tel','gsm','cep','phone','mobile','numara'],
+  yetkili: ['yetkili','yetkili kisi','ilgili','ilgili kisi','kontak','contact'],
+  sektor:  ['sektor','sektör','faaliyet','kategori','segment','sector'],
+  eposta:  ['e-posta','eposta','email','e-mail','mail'],
+  oncelik: ['oncelik','öncelik','priority'],
+  not:     ['not','notlar','aciklama','açıklama','note','notes'],
+  rut:     ['rut gunu','rut günü','rut','ziyaret gunu','ziyaret günü'],
+  harita:  ['google harita','harita','harita linki','maps','konum linki'],
+  lat:     ['lat','enlem','latitude'],
+  lng:     ['lng','lon','boylam','longitude'],
+};
+// Fiyat listesi Excel başlıkları
+const PRICE_MAP = {
+  marka: ['marka','brand','uretici','üretici'],
+  kod:   ['kod','urun kodu','ürün kodu','stok kodu','code','sku','barkod'],
+  ad:    ['urun','ürün','urun adi','ürün adı','aciklama','açıklama','tanim','tanım','product','name','ad'],
+  birim: ['birim','unit','olcu','ölçü'],
+  fiyat: ['fiyat','liste fiyati','liste fiyatı','birim fiyat','satis fiyati','satış fiyatı','price','tutar'],
+  doviz: ['doviz','döviz','para birimi','currency','pb'],
+};
+/* =========================================================== */
+
+const KEY = 'erk_saha_v1', PKEY = 'erk_fiyat_v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').replace(/\s+/g,' ').trim();
+const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes()-z.getTimezoneOffset()); return z.toISOString().slice(0,10); };
+const today = () => iso(new Date());
+const addDays = (d, n) => { const z = new Date(d+'T12:00'); z.setDate(z.getDate()+n); return iso(z); };
+const fmtD = d => d ? new Date(d + (d.length===10?'T12:00':'')).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}) : '';
+const money = (n, cur) => Number(n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + (cur||'TL');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const vst = k => VISIT_ST.find(s => s.k === k) || VISIT_ST[0];
+const rst = k => RESULT_ST.find(s => s.k === k);
+const num = v => { if (typeof v === 'number') return v; let s = String(v||'').replace(/[^\d.,-]/g,''); if (s.includes(',')) s = s.replace(/\./g,'').replace(',', '.'); return parseFloat(s) || 0; };
+// WhatsApp için TR numarası: 0532..., 532..., +90532... -> 90532...
+function waNum(t){
+  let d = String(t||'').replace(/\D/g,'');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '90' + d.slice(1);
+  else if (d.length === 10) d = '90' + d;
+  return d;
+}
+const waLink = (tel, text) => `https://wa.me/${tel?waNum(tel):''}?text=${encodeURIComponent(text)}`;
+
+/* ---------- Veri ---------- */
+let db = load();
+let prices = loadPrices();
+let tab = 'list';
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.firms) return migrate(d); } catch(e){}
+  return migrate({firms:[]});
+}
+function loadPrices(){ try { return JSON.parse(localStorage.getItem(PKEY)) || {items:[], updated:''}; } catch(e){ return {items:[], updated:''}; } }
+// Her firmada kalıcı id + guncelleme zamanı var: ileride ortak sunucuya senkron için hazır.
+function migrate(d){
+  d.schema = 3;
+  d.settings = Object.assign({rep:'', repTel:'', managerTel:'', company:'ERK', catalogs:[], discounts:{}, defaultDiscount:0, waIntro:'Merhaba, ERK olarak bugünkü görüşmemize istinaden'}, d.settings||{});
+  for (const f of d.firms){
+    f.ziyaretler = f.ziyaretler || []; f.ekstra = f.ekstra || {}; f.gonderimler = f.gonderimler || [];
+    if (f.pasif === undefined) f.pasif = false;
+    if (!['yeni','ziyaret'].includes(f.durum)) f.durum = 'ziyaret';
+    if (f.sonuc === undefined) f.sonuc = '';
+    if (!f.kaynak) f.kaynak = 'liste';
+    delete f.satis;
+  }
+  return d;
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch(e){ alert('Kaydedilemedi: telefon depolama alanı dolu olabilir. Ayarlar > Yedek al.'); }
+  updateDue();
+}
+function savePrices(){
+  try { localStorage.setItem(PKEY, JSON.stringify(prices)); }
+  catch(e){ alert('Fiyat listesi çok büyük, kaydedilemedi.'); }
+}
+function toast(m){ const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',2400); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+function dueFirms(){ const t = today(); return db.firms.filter(f => !f.pasif && f.hatirlatma && f.hatirlatma <= t); }
+function updateDue(){ const n = dueFirms().length, el = $('#dueCnt'); el.hidden = !n; el.textContent = n; }
+
+/* ---------- Filtreler ---------- */
+function fillFilters(){
+  const c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value;
+  const cities = [...new Set(db.firms.map(f=>f.sehir).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+  $('#fCity').innerHTML = '<option value="">Tüm şehirler</option>' + cities.map(x=>`<option>${esc(x)}</option>`).join('');
+  $('#fCity').value = cities.includes(c) ? c : '';
+  const cn = $('#fCity').value;
+  const dists = [...new Set(db.firms.filter(f=>!cn||f.sehir===cn).map(f=>f.ilce).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+  $('#fDist').innerHTML = '<option value="">Tüm ilçeler</option>' + dists.map(x=>`<option>${esc(x)}</option>`).join('');
+  $('#fDist').value = dists.includes(d) ? d : '';
+  $('#fStage').innerHTML = '<option value="">Tüm durumlar</option><option value="yeni">Ziyaret edilmedi</option><option value="ziyaret">Ziyaret edildi (sonuçsuz)</option>' + RESULT_ST.map(x=>`<option value="${x.k}">↳ ${x.t}</option>`).join('');
+  $('#fStage').value = s;
+  const ru = $('#fRut').value;
+  const ruts = [...new Set(db.firms.map(f=>rutDay(f.rut)).filter(Boolean))].sort();
+  const tday = todayRut(ruts);
+  $('#fRut').innerHTML = '<option value="">Tüm rut günleri</option>' + (tday?`<option value="${esc(tday)}">📅 Bugünün rutu (${esc(tday.replace(/^\d-/,''))})</option>`:'') + ruts.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  $('#fRut').value = ruts.includes(ru) ? ru : '';
+  $('#fRut').style.display = ruts.length ? '' : 'none';
+}
+// "2-Salı (önerilen)" -> "2-Salı"
+function rutDay(r){ return String(r||'').replace(/\s*\(.*\)\s*$/,'').trim(); }
+function todayRut(ruts){
+  const names = ['pazar','pazartesi','sali','carsamba','persembe','cuma','cumartesi'];
+  const t = names[new Date().getDay()];
+  return ruts.find(r => norm(r).replace(/^\d-/,'') === t) || '';
+}
+['#q','#fCity','#fDist','#fStage','#fActive','#fSrc','#fRut'].forEach(id => $(id).addEventListener('input', () => { if(id==='#fCity') fillFilters(); render(); }));
+
+function lastVisit(f){ return f.ziyaretler.length ? f.ziyaretler[f.ziyaretler.length-1].tarih : ''; }
+function filtered(){
+  const q = norm($('#q').value), ru = $('#fRut').value, src = $('#fSrc').value, c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value, a = $('#fActive').value, so = $('#fSort').value;
+  const r = db.firms.filter(f =>
+    (!c || f.sehir===c) && (!d || f.ilce===d) && (!src || f.kaynak===src) && (!ru || rutDay(f.rut)===ru) &&
+    (!a || (a==='pasif') === !!f.pasif) &&
+    (!s || (f.durum==='yeni' ? s==='yeni' : (f.sonuc ? f.sonuc===s : s==='ziyaret'))) &&
+    (!q || norm([f.ad,f.ilce,f.sehir,f.yetkili,f.telefon,f.adres,f.sektor,f.not].join(' ')).includes(q)));
+  const cmp = {
+    ad:   (a,b)=>a.ad.localeCompare(b.ad,'tr'),
+    next: (a,b)=>(a.hatirlatma||'9999').localeCompare(b.hatirlatma||'9999'),
+    last: (a,b)=>lastVisit(b).localeCompare(lastVisit(a)),
+    prio: (a,b)=>(a.oncelik||'Z').localeCompare(b.oncelik||'Z') || a.ad.localeCompare(b.ad,'tr'),
+    near: (a,b)=>(dist(a)??1e9)-(dist(b)??1e9),
+  }[so];
+  return r.sort(cmp);
+}
+
+/* ---------- Konum ---------- */
+let myPos = null;
+function dist(f){
+  if (!myPos || !f.lat || !f.lng) return null;
+  const R = 6371, toR = x => x*Math.PI/180, la1 = toR(myPos[0]), la2 = toR(+f.lat), dl = toR(+f.lng - myPos[1]), dp = la2 - la1;
+  const h = Math.sin(dp/2)**2 + Math.cos(la1)*Math.cos(la2)*Math.sin(dl/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+const fmtKm = k => k < 1 ? Math.round(k*1000) + ' m' : k.toFixed(1).replace('.', ',') + ' km';
+
+/* ---------- Görünümler ---------- */
+function badges(f){
+  const src = f.kaynak==='saha' ? ` <span class="badge" style="background:#d35400">📍 Sahadan</span>` : '';
+  if (f.pasif) return `<span class="badge" style="background:#555">Pasif</span>` + src;
+  const v = vst(f.durum), r = rst(f.sonuc);
+  return `<span class="badge" style="background:${v.c}">${v.t}</span>` + (r?` <span class="badge" style="background:${r.c}">${r.t}</span>`:'') + src;
+}
+function firmRow(f){
+  const lv = lastVisit(f), due = f.hatirlatma && f.hatirlatma <= today();
+  const meta = [f.ilce, f.sehir].filter(Boolean).join(', ');
+  const line2 = [f.yetkili, f.sektor].filter(Boolean).join(' · ');
+  return `<div class="card firm ${f.pasif?'pasif':''}" data-id="${f.id}"><div class="b">
+      <div class="n">${f.oncelik?`<b>[${esc(f.oncelik)}]</b> `:''}${esc(f.ad)}</div>
+      <div class="m">${dist(f)!=null?`<b>${fmtKm(dist(f))}</b> · `:''}${esc(meta)}${line2?' · '+esc(line2):''}</div>
+      <div class="m">${badges(f)}${f.rut?` <span class="badge" style="background:#e8eef5;color:#0f4c81">${esc(rutDay(f.rut).replace(/^\d-/,''))}</span>`:''}</div>
+      ${lv||f.hatirlatma?`<div class="m">${lv?'son ziyaret: '+fmtD(lv):''}${f.hatirlatma?` · <span class="${due?'due':''}">🔔 ${fmtD(f.hatirlatma)}</span>`:''}</div>`:''}
+    </div></div>`;
+}
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
+  $('#listControls').style.display = (tab==='list') ? '' : 'none';
+  $('#fab').style.display = (tab==='list') ? '' : 'none';
+  $('#repName').textContent = db.settings.rep || '';
+  updateDue();
+  const m = $('#main');
+  if (tab==='list'){
+    if (!db.firms.length){ m.innerHTML = `<div class="empty"><p>Henüz firma yok.</p><p>Ayarlar sekmesinden Excel/CSV hedef listesini içe aktar ya da örnek veriyle dene.</p><button class="btn" onclick="tab='settings';render()">Ayarlara git</button></div>`; return; }
+    const r = filtered();
+    m.innerHTML = `<div class="count">${r.length} / ${db.firms.length} firma</div>` + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
+  }
+  else if (tab==='today'){
+    const t = today();
+    const due = dueFirms().sort((a,b)=>a.hatirlatma.localeCompare(b.hatirlatma));
+    const soon = db.firms.filter(f=>!f.pasif && f.hatirlatma && f.hatirlatma>t && f.hatirlatma<=addDays(t,7)).sort((a,b)=>a.hatirlatma.localeCompare(b.hatirlatma));
+    const done = db.firms.filter(f=>f.ziyaretler.some(v=>v.tarih===t));
+    m.innerHTML = `<h3>Zamanı gelen hatırlatmalar (${due.length})</h3>` + (due.map(firmRow).join('') || '<div class="hint card">Bugün için hatırlatma yok.</div>')
+      + `<h3>Önümüzdeki 7 gün (${soon.length})</h3>` + (soon.map(firmRow).join('') || '<div class="hint card">Yok.</div>')
+      + `<h3>Bugün ziyaret edilenler (${done.length})</h3>` + (done.map(firmRow).join('') || '<div class="hint card">Bugün henüz ziyaret kaydı yok.</div>');
+  }
+  else if (tab==='stats') renderStats(m);
+  else if (tab==='settings') renderSettings(m);
+}
+
+function renderStats(m){
+  const cities = [...new Set(db.firms.map(f=>f.sehir||'—'))].sort((a,b)=>a.localeCompare(b,'tr'));
+  const total = db.firms.length, visited = db.firms.filter(f=>f.durum==='ziyaret').length;
+  const allV = db.firms.flatMap(f=>f.ziyaretler), wk = addDays(today(), -6);
+  let h = `<div class="stats">
+    <div class="stat" style="border-color:var(--p)"><b>${total}</b>Toplam hedef</div>
+    <div class="stat" style="border-color:#2980b9"><b>${visited}</b>Ziyaret edilen (%${total?Math.round(visited*100/total):0})</div>
+    <div class="stat" style="border-color:#16a085"><b>${new Set(db.firms.filter(f=>f.ziyaretler.some(v=>v.tarih===today())).map(f=>f.id)).size}</b>Bugün ziyaret edilen</div>
+    <div class="stat" style="border-color:#16a085"><b>${db.firms.filter(f=>f.ziyaretler.some(v=>v.tarih>=wk)).length}</b>Son 7 gün ziyaret edilen</div>
+  </div>`;
+  const rows = [
+    ['1. Aşama', null],
+    ...VISIT_ST.map(s=>[s.t, f=>f.durum===s.k, s.c]),
+    ['2. Aşama (ziyaret edilenler)', null],
+    ...RESULT_ST.map(s=>[s.t, f=>f.durum==='ziyaret' && f.sonuc===s.k, s.c]),
+    ['Sonuç girilmemiş', f=>f.durum==='ziyaret' && !f.sonuc, '#95a5a6'],
+    ['Pasif', f=>f.pasif, '#555'],
+    ['Kaynak', null],
+    ['Hedef listesinden', f=>f.kaynak!=='saha', '#0f4c81'],
+    ['📍 Sahadan eklenen', f=>f.kaynak==='saha', '#d35400'],
+  ];
+  h += `<div class="card" style="margin-top:10px"><table class="mini"><tr><th></th>${cities.map(c=>`<th class="r">${esc(c)}</th>`).join('')}<th class="r">Top.</th></tr>`;
+  for (const [t, fn, c] of rows){
+    if (!fn){ h += `<tr><th colspan="${cities.length+2}" style="padding-top:12px">${t}</th></tr>`; continue; }
+    const r = cities.map(ci=>db.firms.filter(f=>(f.sehir||'—')===ci && fn(f)).length);
+    h += `<tr><td><span class="badge" style="background:${c}">${t}</span></td>${r.map(n=>`<td class="r">${n}</td>`).join('')}<td class="r"><b>${r.reduce((a,b)=>a+b,0)}</b></td></tr>`;
+  }
+  h += `</table></div>`;
+  const sent = db.firms.flatMap(f=>f.gonderimler);
+  h += `<div class="card"><b>Gönderimler</b><div class="kv">Katalog gönderimi: ${sent.filter(x=>x.tip==='katalog').length}</div><div class="kv">Fiyat teklifi: ${sent.filter(x=>x.tip==='teklif').length}</div></div>`;
+  m.innerHTML = h;
+}
+
+function brands(){ return [...new Set(prices.items.map(p=>p.marka).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr')); }
+
+function renderSettings(m){
+  const S = db.settings, br = brands();
+  m.innerHTML = `
+  <div class="card"><b>Kişiler</b>
+    <label>Saha temsilcisi adı</label><input type="text" data-s="rep" value="${esc(S.rep)}" placeholder="Örn. Ahmet">
+    <label>Temsilci WhatsApp no</label><input type="tel" data-s="repTel" value="${esc(S.repTel)}" placeholder="05xx xxx xx xx">
+    <label>Yönetici WhatsApp no (hatırlatmalar için)</label><input type="tel" data-s="managerTel" value="${esc(S.managerTel)}" placeholder="05xx xxx xx xx">
+    <label>WhatsApp mesaj girişi</label><input type="text" data-s="waIntro" value="${esc(S.waIntro)}"></div>
+
+  <div class="card"><b>Hedef listesi</b>
+    <p class="hint">Excel (.xlsx) veya CSV, ilk satır başlık. Firma/Ünvan, Şehir/İl, İlçe, Adres, Telefon, Yetkili, Sektör, E-posta, Öncelik, Not başlıklarını tanır; diğer sütunlar kartta görünür. Aynı firma (ad + şehir) tekrar gelirse durumu korunur.</p>
+    <button class="btn full" onclick="loadBundled('hedef-listesi.xlsx', importFirms)">⭐ ERK Anadolu Yakası + Gebze listesini yükle (285 nokta)</button>
+    <button class="btn sec full" style="margin-top:6px" onclick="$('#fileImport').click()">📥 Başka bir Excel / CSV içe aktar</button></div>
+
+  <div class="card"><b>Marka katalogları</b>
+    <p class="hint">Her marka için kataloğun linkini (PDF, Drive, web sitesi) gir. Müşteriye WhatsApp'tan bu linkler gider.</p>
+    <div id="catList">${S.catalogs.map((c,i)=>`<div class="row"><input type="text" data-ci="${i}" data-cf="marka" value="${esc(c.marka)}" placeholder="Marka" style="flex:.8"><input type="url" data-ci="${i}" data-cf="url" value="${esc(c.url)}" placeholder="https://…"><button class="btn red" style="flex:none" data-cdel="${i}">✕</button></div>`).join('')}</div>
+    <button class="btn sec full" id="catAdd">+ Katalog ekle</button></div>
+
+  <div class="card"><b>Fiyat listeleri ve iskonto</b>
+    <p class="hint">Sütunlar: Marka, Ürün kodu, Ürün adı, Birim, Liste fiyatı, Döviz. Yeni dosya yüklenince aynı markanın eski fiyatları değişir. ${prices.items.length?`<br>Yüklü: <b>${prices.items.length}</b> ürün, ${br.length} marka (${fmtD(prices.updated)})`:'<br>Henüz fiyat listesi yok.'}</p>
+    <button class="btn full" onclick="loadBundled('fiyat-listesi.xlsx', importPrices)">⭐ Namet + Deliz fiyat listesini yükle</button>
+    <button class="btn sec full" style="margin-top:6px" onclick="$('#filePrice').click()">📥 Başka bir fiyat listesi içe aktar</button>
+    <label>Varsayılan iskonto (%)</label><input type="number" inputmode="decimal" data-s="defaultDiscount" value="${esc(S.defaultDiscount)}">
+    ${br.map(b=>`<label>${esc(b)} iskontosu (%)</label><input type="number" inputmode="decimal" data-disc="${esc(b)}" value="${esc(S.discounts[b] ?? '')}" placeholder="varsayılan: ${esc(S.defaultDiscount)}">`).join('')}
+    ${prices.items.length?`<button class="btn red full" style="margin-top:10px" id="priceClear">Fiyat listelerini sil</button>`:''}</div>
+
+  <div class="card"><b>Dışa aktar ve yedek</b>
+    <button class="btn full" onclick="exportXlsx()">📤 Excel olarak dışa aktar</button>
+    <div class="row"><button class="btn sec" onclick="backup()">💾 Yedek al</button><button class="btn sec" onclick="$('#fileRestore').click()">♻️ Yedekten yükle</button></div>
+    <p class="hint">Veriler bu telefonda saklanır. Haftada bir yedek alıp iCloud Drive'a ya da e-postana kaydet.</p></div>
+
+  <div class="card"><b>Diğer</b>
+    <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
+    <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.2</p></div>`;
+  m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
+  m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else S.discounts[i.dataset.disc] = num(i.value); save(); toast('İskonto kaydedildi'); }));
+  m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
+  m.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { S.catalogs.splice(+b.dataset.cdel,1); save(); render(); });
+  $('#catAdd').onclick = () => { S.catalogs.push({marka:'', url:''}); save(); render(); };
+  if ($('#priceClear')) $('#priceClear').onclick = () => { if (confirm('Tüm fiyat listeleri silinsin mi?')){ prices = {items:[], updated:''}; savePrices(); render(); } };
+}
+function discountFor(b){ const d = db.settings.discounts[b]; return d === undefined || d === '' ? num(db.settings.defaultDiscount) : num(d); }
+
+/* ---------- Firma kartı ---------- */
+function logVisit(f, extra){
+  const v = Object.assign({tarih: today(), temsilci: db.settings.rep || '', kayit: new Date().toISOString(), not:''}, extra);
+  f.ziyaretler.push(v); f.ziyaretler.sort((a,b)=>(a.tarih+(a.kayit||'')).localeCompare(b.tarih+(b.kayit||'')));
+  f.guncelleme = new Date().toISOString(); save();
+  return v;
+}
+function openFirm(id, keepScroll){
+  const f = db.firms.find(x=>x.id===id); if(!f) return;
+  const sh = $('#sheet'), scroll = sh.scrollTop;
+  const tel = (f.telefon||'').replace(/[^\d+]/g,'');
+  const q = f.lat && f.lng ? `${f.lat},${f.lng}` : [f.ad, f.adres, f.ilce, f.sehir].filter(Boolean).join(', ');
+  const extra = Object.entries(f.ekstra||{}).filter(([k,v])=>v!=='' && v!=null);
+  const hist = [
+    ...f.ziyaretler.map((v,i)=>({t:v.tarih, k:v.kayit||'', h:`<div class="visit"><div class="d">${fmtD(v.tarih)} · ${v.sonuc?esc((rst(v.sonuc)||{}).t||''):'Ziyaret / not'}${v.temsilci?' · '+esc(v.temsilci):''}${v.konum?` · <a href="https://maps.apple.com/?ll=${esc(v.konum)}">konum</a>`:''} · <a href="#" data-delv="${i}">sil</a></div>${esc(v.not)}</div>`})),
+    ...f.gonderimler.map(g=>({t:g.tarih, k:g.kayit||'', h:`<div class="visit" style="border-color:#25d366"><div class="d">${fmtD(g.tarih)} · ${g.tip==='katalog'?'📚 Katalog gönderildi':'💰 Teklif gönderildi'}</div>${esc(g.detay)}</div>`})),
+  ].sort((a,b)=>(b.t+b.k).localeCompare(a.t+a.k));
+  sh.innerHTML = `
+    <div class="top"><button class="btn sec" id="back">‹ Geri</button><button class="btn sec" id="edit">Düzenle</button></div>
+    <h2>${f.oncelik?`[${esc(f.oncelik)}] `:''}${esc(f.ad)}</h2>
+    <div class="kv">${esc([f.ilce,f.sehir].filter(Boolean).join(', '))}</div>
+    ${f.adres?`<div class="kv"><span>Adres:</span> ${esc(f.adres)}</div>`:''}
+    ${f.yetkili?`<div class="kv"><span>Yetkili:</span> ${esc(f.yetkili)}</div>`:''}
+    ${f.telefon?`<div class="kv"><span>Telefon:</span> ${esc(f.telefon)}</div>`:''}
+    ${f.eposta?`<div class="kv"><span>E-posta:</span> ${esc(f.eposta)}</div>`:''}
+    ${f.sektor?`<div class="kv"><span>Segment:</span> ${esc(f.sektor)}</div>`:''}
+    ${f.rut?`<div class="kv"><span>Rut günü:</span> ${esc(f.rut)}</div>`:''}
+    ${extra.map(([k,v])=>`<div class="kv"><span>${esc(k)}:</span> ${/^https?:\/\//.test(v)?`<a href="${esc(v)}">link</a>`:/^\d{4,}$/.test(v)?Number(v).toLocaleString('tr-TR'):esc(v)}</div>`).join('')}
+    <div class="row">
+      ${tel?`<a class="btn" href="tel:${esc(tel)}">📞 Ara</a><a class="btn wa" href="${waLink(tel,'')}">WhatsApp</a>`:''}
+      <a class="btn sec" href="${f.harita && /^https?:/.test(f.harita) ? esc(f.harita) : 'https://maps.apple.com/?q='+encodeURIComponent(q)}">🗺 Yol tarifi</a>
+    </div>
+    ${f.pasif?`<div class="banner gray">Bu müşteri adayı <b>pasif</b>${f.pasifNeden?': '+esc(f.pasifNeden):''}. <a href="#" id="reactivate">Tekrar aktif et</a></div>`:''}
+    ${f.hatirlatma&&!f.pasif?`<div class="banner">🔔 Hatırlatma: <b>${fmtD(f.hatirlatma)}</b>${f.hatirlatmaNot?' · '+esc(f.hatirlatmaNot):''} · <a href="#" id="clearRem">kaldır</a></div>`:''}
+
+    <label>1. Aşama: Ziyaret</label>
+    <div class="stgrid">${VISIT_ST.map(s=>`<button data-st="${s.k}" class="${f.durum===s.k?'on':''}" style="background:${s.c}">${s.t}</button>`).join('')}</div>
+
+    ${f.durum==='ziyaret'?`
+    <label>2. Aşama: Sonuç</label>
+    <div class="stgrid">${RESULT_ST.map(s=>`<button data-res="${s.k}" class="${f.sonuc===s.k?'on':''}" style="background:${s.c}">${s.ic} ${s.t}</button>`).join('')}</div>
+    <div id="panel"></div>`:''}
+
+    <div class="row">
+      <div><label>Öncelik</label><select id="prio">${PRIORITIES.map(p=>`<option ${f.oncelik===p?'selected':''} value="${p}">${p||'—'}</option>`).join('')}</select></div>
+      <div><label>Hatırlatma tarihi</label><input type="date" id="rem" value="${esc(f.hatirlatma||'')}"></div>
+    </div>
+    <label>Genel not</label><textarea id="note" rows="2">${esc(f.not||'')}</textarea>
+    <div class="card" style="margin-top:10px"><b>Görüşme notu ekle</b>
+      <textarea id="vNote" rows="2" placeholder="Görüşülen kişi, konuşulanlar…" style="margin-top:6px"></textarea>
+      <label class="chk"><input type="checkbox" id="vGps"> Konumumu kaydet</label>
+      <button class="btn sec full" id="addNote">Notu kaydet</button></div>
+    <h3>Geçmiş (${hist.length})</h3>
+    ${hist.map(x=>x.h).join('') || '<p class="hint">Henüz kayıt yok.</p>'}
+  `;
+  sh.classList.add('open'); sh.scrollTop = keepScroll ? scroll : 0;
+  const touch = () => { f.guncelleme = new Date().toISOString(); save(); };
+  $('#back').onclick = closeSheet;
+  $('#edit').onclick = () => editFirm(f.id);
+  if ($('#reactivate')) $('#reactivate').onclick = e => { e.preventDefault(); f.pasif = false; f.pasifNeden=''; touch(); openFirm(f.id, true); };
+  if ($('#clearRem')) $('#clearRem').onclick = e => { e.preventDefault(); f.hatirlatma=''; f.hatirlatmaNot=''; touch(); openFirm(f.id, true); };
+  sh.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+    if (f.durum === b.dataset.st) return;
+    f.durum = b.dataset.st;
+    if (f.durum==='ziyaret') logVisit(f, {not:'Ziyaret edildi'}); else f.sonuc='';
+    touch(); openFirm(f.id, true); if (f.durum==='ziyaret') toast('Ziyaret kaydedildi. Sonucu seç.');
+  });
+  sh.querySelectorAll('[data-res]').forEach(b => b.onclick = () => showPanel(f, b.dataset.res));
+  $('#prio').onchange = e => { f.oncelik = e.target.value; touch(); };
+  $('#rem').onchange = e => { f.hatirlatma = e.target.value; touch(); };
+  $('#note').onchange = e => { f.not = e.target.value; touch(); };
+  sh.querySelectorAll('[data-delv]').forEach(a => a.onclick = e => { e.preventDefault(); if(confirm('Bu kayıt silinsin mi?')){ f.ziyaretler.splice(+a.dataset.delv,1); touch(); openFirm(f.id, true);} });
+  $('#addNote').onclick = async () => {
+    const n = $('#vNote').value.trim(); if (!n) return;
+    const v = {not:n};
+    if ($('#vGps').checked) v.konum = await getPos();
+    logVisit(f, v); toast('Not kaydedildi'); openFirm(f.id, true);
+  };
+}
+function getPos(){
+  if (!navigator.geolocation) return Promise.resolve('');
+  toast('Konum alınıyor…');
+  return new Promise(res => navigator.geolocation.getCurrentPosition(p=>res(p.coords.latitude.toFixed(5)+','+p.coords.longitude.toFixed(5)), ()=>res(''), {timeout:8000, enableHighAccuracy:true}));
+}
+
+/* ---------- 2. aşama panelleri ---------- */
+function showPanel(f, k){
+  document.querySelectorAll('[data-res]').forEach(x=>x.classList.toggle('on', x.dataset.res===k));
+  const p = $('#panel'), S = db.settings;
+  const setResult = (not, extra) => { f.sonuc = k; logVisit(f, Object.assign({sonuc:k, not}, extra||{})); };
+
+  if (k==='istenmiyor'){
+    p.innerHTML = `<div class="panel"><b>İstenmiyor → müşteri adayı pasife alınacak</b>
+      <label>Neden?</label><select id="pReason"><option>İhtiyacı yok</option><option>Başka tedarikçi ile çalışıyor</option><option>Fiyat yüksek buldu</option><option>Kapanmış / faaliyette değil</option><option>Diğer</option></select>
+      <textarea id="pNote" rows="2" placeholder="Not (isteğe bağlı)" style="margin-top:6px"></textarea>
+      <button class="btn red full" id="pOk" style="margin-top:8px">Pasife al</button></div>`;
+    $('#pOk').onclick = () => {
+      const why = $('#pReason').value + ($('#pNote').value.trim() ? ' – ' + $('#pNote').value.trim() : '');
+      f.pasif = true; f.pasifNeden = why; f.hatirlatma = ''; setResult('İstenmiyor: ' + why);
+      toast('Pasife alındı'); closeSheet();
+    };
+  }
+  else if (k==='yetkiliyok'){
+    const d = addDays(today(), REMIND_DAYS);
+    p.innerHTML = `<div class="panel"><b>Yetkili yok → ${REMIND_DAYS} gün sonra hatırlatma</b>
+      <label>Hatırlatma tarihi</label><input type="date" id="pDate" value="${d}">
+      <label>Kime sorulmalı / not</label><input type="text" id="pNote" placeholder="Örn. Satın alma müdürü Salı günleri burada">
+      <button class="btn full" id="pOk" style="margin-top:8px">Kaydet</button>
+      <div id="pAfter"></div></div>`;
+    $('#pOk').onclick = () => {
+      f.hatirlatma = $('#pDate').value || d; f.hatirlatmaNot = $('#pNote').value.trim() || 'Yetkili yoktu';
+      setResult('Yetkili yok' + ($('#pNote').value.trim() ? ': ' + $('#pNote').value.trim() : '') + ' · hatırlatma ' + fmtD(f.hatirlatma));
+      const msg = `🔔 Hatırlatma ${fmtD(f.hatirlatma)}: ${f.ad} (${[f.ilce,f.sehir].filter(Boolean).join(', ')}) tekrar ziyaret edilecek. Yetkili yoktu.${$('#pNote').value.trim()?' Not: '+$('#pNote').value.trim():''}`;
+      $('#pAfter').innerHTML = `<p class="hint" style="margin-top:10px">✓ Hatırlatma kaydedildi (🔔 sekmesinde görünecek). Telefonun da zamanında uyarması için takvime ekle:</p>
+        <button class="btn sec full" id="pIcs">📅 iPhone takvimine ekle (alarmlı)</button>
+        <div class="row">${S.managerTel?`<a class="btn wa" href="${waLink(S.managerTel,msg)}">Yöneticiye bildir</a>`:''}${S.repTel?`<a class="btn wa" href="${waLink(S.repTel,msg)}">Temsilciye bildir</a>`:''}</div>
+        ${!S.managerTel&&!S.repTel?'<p class="hint">Ayarlar\'a yönetici ve temsilci WhatsApp numarası girersen buradan ikisine de tek dokunuşla bildirim gider.</p>':''}`;
+      $('#pIcs').onclick = () => icsReminder(f);
+      $('#pOk').style.display = 'none';
+    };
+  }
+  else if (k==='katalog'){
+    const cats = S.catalogs.filter(c=>c.marka);
+    p.innerHTML = `<div class="panel"><b>Numune / katalog istendi</b>
+      ${cats.length ? `<p class="hint">Gönderilecek marka kataloglarını seç:</p>` + cats.map((c,i)=>`<label class="chk"><input type="checkbox" data-cat="${i}"> ${esc(c.marka)}</label>`).join('')
+        : `<p class="hint">Henüz katalog tanımlı değil. Ayarlar > Marka katalogları'ndan ekle.</p>`}
+      <label class="chk"><input type="checkbox" id="pSample"> Numune de istendi</label>
+      <label>Ek mesaj</label><textarea id="pNote" rows="2"></textarea>
+      <button class="btn wa full" id="pSend" style="margin-top:8px">WhatsApp'tan gönder</button>
+      <button class="btn sec full" id="pSave" style="margin-top:6px">Göndermeden kaydet</button></div>`;
+    const build = () => {
+      const sel = [...p.querySelectorAll('[data-cat]:checked')].map(x=>cats[+x.dataset.cat]);
+      const lines = sel.map(c=>`• ${c.marka}: ${c.url}`).join('\n');
+      const txt = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, ${sel.length?'talep ettiğiniz katalogları paylaşıyorum:\n\n'+lines:'iletişimde olalım.'}${$('#pSample').checked?'\n\nNumuneleriniz en kısa sürede iletilecektir.':''}${$('#pNote').value.trim()?'\n\n'+$('#pNote').value.trim():''}\n\nSaygılarımla,\n${S.rep?S.rep+' – ':''}${S.company}`;
+      return {sel, txt};
+    };
+    const record = (sent) => {
+      const {sel} = build();
+      const detay = (sel.map(c=>c.marka).join(', ') || 'katalog seçilmedi') + ($('#pSample').checked?' + numune':'');
+      setResult('Katalog istendi: ' + detay);
+      if (sent) f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'katalog', detay});
+      if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Katalog sonrası takip'; }
+      save();
+    };
+    $('#pSend').onclick = () => { if (!f.telefon && !confirm('Firmanın telefonu yok. WhatsApp\'ta kişiyi kendin seçeceksin. Devam?')) return; const {txt} = build(); record(true); location.href = waLink(f.telefon, txt); setTimeout(()=>openFirm(f.id,true), 800); };
+    $('#pSave').onclick = () => { record(false); toast('Kaydedildi'); openFirm(f.id, true); };
+  }
+  else if (k==='teklif'){ quoteBuilder(f); }
+  else if (k==='siparis'){
+    p.innerHTML = `<div class="panel"><b>Sipariş alındı 🎉</b>
+      <label>Sipariş tutarı / açıklama</label><textarea id="pNote" rows="2"></textarea>
+      <button class="btn full" id="pOk" style="margin-top:8px">Kaydet</button></div>`;
+    $('#pOk').onclick = () => { setResult('Sipariş: ' + $('#pNote').value.trim()); f.hatirlatma=''; save(); toast('Sipariş kaydedildi'); openFirm(f.id, true); };
+  }
+  p.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ---------- Fiyat teklifi ---------- */
+function quoteBuilder(f){
+  const p = $('#panel'), S = db.settings, br = brands();
+  if (!prices.items.length){
+    p.innerHTML = `<div class="panel"><b>Fiyat teklifi</b><p class="hint">Henüz fiyat listesi yüklenmedi. Ayarlar > Fiyat listeleri'nden Excel yükle.</p>
+      <label>Teklif notu</label><textarea id="pNote" rows="2"></textarea><button class="btn full" id="pOk" style="margin-top:8px">Teklif verildi olarak kaydet</button></div>`;
+    $('#pOk').onclick = () => { f.sonuc='teklif'; logVisit(f,{sonuc:'teklif', not:'Fiyat teklifi: '+$('#pNote').value.trim()}); openFirm(f.id,true); };
+    return;
+  }
+  const sel = {}; // ürün index -> adet
+  p.innerHTML = `<div class="panel"><b>Fiyat teklifi</b>
+    <div class="row"><select id="qBrand">${br.map(b=>`<option>${esc(b)}</option>`).join('')}</select><div style="flex:.6"><input type="number" inputmode="decimal" id="qDisc" placeholder="İsk. %"></div></div>
+    <input type="search" id="qSearch" placeholder="Ürün ara (kod / ad)">
+    <label class="chk"><input type="checkbox" id="qAll"> Markanın tüm listesini gönder</label>
+    <div id="qList" style="max-height:340px;overflow-y:auto"></div>
+    <div id="qSum" class="banner" style="margin-top:8px"></div>
+    <button class="btn wa full" id="qWa">WhatsApp'tan teklif gönder</button>
+    <button class="btn sec full" id="qXls" style="margin-top:6px">Excel teklif dosyası paylaş</button>
+    <p class="hint">Net fiyat = liste fiyatı − marka iskontosu (KDV hariç). İskontoyu bu teklif için değiştirebilirsin.</p></div>`;
+  const brand = () => $('#qBrand').value;
+  const disc = () => $('#qDisc').value==='' ? discountFor(brand()) : num($('#qDisc').value);
+  const net = it => Math.round(it.fiyat * (1 - disc()/100) * 100) / 100;
+  const lines = () => {
+    if ($('#qAll').checked) return prices.items.filter(it=>it.marka===brand()).map(it=>({it, adet:0}));
+    return Object.entries(sel).filter(([i,a])=>a>0 && prices.items[i].marka===brand()).map(([i,a])=>({it:prices.items[i], adet:a}));
+  };
+  const sum = () => {
+    const L = lines(), tot = L.reduce((a,x)=>a + net(x.it)*x.adet, 0), cur = (L[0]&&L[0].it.doviz)||'TL';
+    $('#qSum').innerHTML = $('#qAll').checked ? `${esc(brand())} tüm liste: ${L.length} ürün, %${disc()} iskonto` : `${L.length} kalem · %${disc()} iskonto · Toplam: <b>${money(tot,cur)}</b> + KDV`;
+  };
+  const drawList = () => {
+    $('#qDisc').placeholder = 'İsk. % (' + discountFor(brand()) + ')';
+    const q = norm($('#qSearch').value);
+    const items = prices.items.map((it,i)=>[it,i]).filter(([it])=>it.marka===brand() && (!q || norm(it.kod+' '+it.ad).includes(q)));
+    $('#qList').innerHTML = (items.slice(0,200).map(([it,i])=>`<div class="prod"><input type="checkbox" data-pi="${i}" ${sel[i]?'checked':''}><div class="pn"><b>${esc(it.ad)}</b><br><span class="hint">${esc(it.kod)} · liste ${money(it.fiyat,it.doviz)} → <b>${money(net(it),it.doviz)}</b>${it.birim?' / '+esc(it.birim):''}</span></div><input type="number" inputmode="numeric" min="0" data-pq="${i}" value="${sel[i]||''}" placeholder="adet"></div>`).join('') + (items.length>200?'<p class="hint">İlk 200 ürün. Aramayı daralt.</p>':'')) || '<p class="hint">Ürün yok.</p>';
+    $('#qList').querySelectorAll('[data-pi]').forEach(c => c.onchange = () => { const i=c.dataset.pi; sel[i] = c.checked ? (sel[i]||1) : 0; $(`[data-pq="${i}"]`).value = sel[i]||''; sum(); });
+    $('#qList').querySelectorAll('[data-pq]').forEach(c => c.oninput = () => { const i=c.dataset.pq; sel[i] = Math.max(0, parseInt(c.value)||0); $(`[data-pi="${i}"]`).checked = sel[i]>0; sum(); });
+    sum();
+  };
+  const quoteText = () => {
+    const L = lines(), d = disc(), all = $('#qAll').checked;
+    if (!L.length) return null;
+    const cur = L[0].it.doviz || 'TL';
+    let t = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, *${brand()}* ürünleri için fiyat teklifimiz (%${d} iskontolu, KDV hariç):\n\n`;
+    if (all) t += L.slice(0,60).map(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}: ${money(net(x.it),x.it.doviz)}${x.it.birim?'/'+x.it.birim:''}`).join('\n') + (L.length>60?`\n…ve ${L.length-60} ürün daha (Excel dosyası ayrıca iletilecek)`:'');
+    else { t += L.map(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}\n   ${x.adet} ${x.it.birim||'adet'} × ${money(net(x.it),x.it.doviz)} = ${money(net(x.it)*x.adet,x.it.doviz)}`).join('\n');
+      t += `\n\n*Toplam: ${money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), cur)} + KDV*`; }
+    t += `\n\nTeklif geçerlilik süresi: 15 gün.\nSaygılarımla,\n${S.rep?S.rep+' – ':''}${S.company}`;
+    return t;
+  };
+  const record = (via) => {
+    const L = lines(), d = disc();
+    const detay = `${brand()} · %${d} isk. · ${$('#qAll').checked ? 'tüm liste' : L.length + ' kalem, ' + money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), (L[0]&&L[0].it.doviz)||'TL') + ' + KDV'} · ${via}`;
+    f.sonuc = 'teklif'; logVisit(f, {sonuc:'teklif', not:'Fiyat teklifi: ' + detay});
+    f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'teklif', detay, kalemler:L.slice(0,300).map(x=>({kod:x.it.kod, ad:x.it.ad, adet:x.adet, net:net(x.it)}))});
+    if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Teklif sonrası takip'; }
+    save();
+  };
+  $('#qBrand').onchange = drawList; $('#qSearch').oninput = drawList; $('#qDisc').oninput = drawList; $('#qAll').onchange = drawList;
+  $('#qWa').onclick = () => { const t = quoteText(); if (!t){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; } record('WhatsApp'); location.href = waLink(f.telefon, t); setTimeout(()=>openFirm(f.id,true), 800); };
+  $('#qXls').onclick = () => {
+    const L = lines(); if (!L.length){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; }
+    const d = disc(), all = $('#qAll').checked;
+    const rows = L.map(x=>({'Ürün kodu':x.it.kod, 'Ürün':x.it.ad, 'Birim':x.it.birim, 'Liste fiyatı':x.it.fiyat, 'İskonto %':d, 'Net fiyat':net(x.it), ...(all?{}:{'Adet':x.adet, 'Tutar':Math.round(net(x.it)*x.adet*100)/100}), 'Döviz':x.it.doviz||'TL'}));
+    const ws = XLSX.utils.aoa_to_sheet([[`${S.company} – Fiyat Teklifi`],[`Müşteri: ${f.ad}`],[`Tarih: ${fmtD(today())} · Marka: ${brand()} · KDV hariç · Geçerlilik 15 gün`],[]]);
+    XLSX.utils.sheet_add_json(ws, rows, {origin:'A5'});
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Teklif');
+    record('Excel');
+    share(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `Teklif_${f.ad.replace(/[^\wğüşıöçĞÜŞİÖÇ]+/g,'_')}_${brand()}_${today()}.xlsx`);
+  };
+  drawList();
+}
+
+/* ---------- Takvim hatırlatması (.ics) ---------- */
+function icsReminder(f){
+  const d = f.hatirlatma.replace(/-/g,''), stamp = new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const e = s => String(s||'').replace(/[\\;,]/g, m=>'\\'+m).replace(/\n/g,'\\n');
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ERK//Saha//TR','BEGIN:VEVENT',
+    `UID:${f.id}-${d}@erk-saha`, `DTSTAMP:${stamp}`, `DTSTART:${d}T090000`, `DTEND:${d}T093000`,
+    `SUMMARY:${e('Tekrar ziyaret: '+f.ad)}`, `LOCATION:${e([f.adres,f.ilce,f.sehir].filter(Boolean).join(', '))}`,
+    `DESCRIPTION:${e((f.hatirlatmaNot||'')+(f.telefon?'\nTel: '+f.telefon:''))}`,
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:ERK hatırlatma','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const blob = new Blob([ics], {type:'text/calendar'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hatirlatma.ics'; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+function closeSheet(){ $('#sheet').classList.remove('open'); fillFilters(); render(); }
+
+function editFirm(id){
+  const isNew = !id;
+  const f = isNew ? Object.assign(blankFirm(), {kaynak:'saha', sehir: $('#fCity').value || ''}) : db.firms.find(x=>x.id===id);
+  const fields = [['ad','Firma / nokta adı *'],['yetkili','Yetkili kişi'],['telefon','Telefon'],['sektor','Sektör'],['sehir','Şehir'],['ilce','İlçe'],['adres','Adres'],['eposta','E-posta']];
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="top"><button class="btn sec" id="cancel">Vazgeç</button><button class="btn" id="saveF">Kaydet</button></div>
+    <h2>${isNew?'📍 Yeni nokta ekle':'Firmayı düzenle'}</h2>
+    ${isNew?'<p class="hint">Hedef listesinde olmayan bir işletmeyi sahada eklemek için. "Sahadan eklendi" olarak işaretlenir.</p>':''}
+    <div class="card" style="margin-top:8px"><b>Konum</b>
+      <div class="hint" id="posInfo">${f.lat&&f.lng?`Kayıtlı: ${esc(f.lat)}, ${esc(f.lng)} · <a href="https://maps.apple.com/?ll=${esc(f.lat)},${esc(f.lng)}">haritada gör</a>`:'Henüz konum yok.'}</div>
+      <button class="btn sec full" id="getPos" style="margin-top:8px">📍 Bulunduğum konumu al</button></div>
+    ${fields.map(([k,t])=>`<label>${t}</label><input type="${k==='telefon'?'tel':'text'}" data-f="${k}" value="${esc(f[k]||'')}" ${k==='sehir'?'list="cityList"':''}>`).join('')}
+    <datalist id="cityList"><option>İzmir</option><option>İstanbul</option></datalist>
+    ${isNew?`<label>Not</label><textarea id="newNote" rows="2" placeholder="Ne işletmesi, ilk izlenim…"></textarea>
+      <label class="chk"><input type="checkbox" id="newVisited" checked> Şu an buradayım, ziyaret edildi olarak işaretle</label>`:''}
+    ${isNew?'':`<label class="chk"><input type="checkbox" id="isSaha" ${f.kaynak==='saha'?'checked':''}> Sahadan eklendi (listede yoktu)</label>
+      <button class="btn red full" id="delF" style="margin-top:20px">Firmayı sil</button>`}`;
+  sh.classList.add('open'); sh.scrollTop = 0;
+  const pos = {lat:f.lat||'', lng:f.lng||''};
+  const takePos = async () => {
+    $('#posInfo').textContent = 'Konum alınıyor…';
+    const p = await getPos();
+    if (!p){ $('#posInfo').textContent = 'Konum alınamadı. Konum izni verildiğinden emin ol.'; return; }
+    [pos.lat, pos.lng] = p.split(',');
+    $('#posInfo').innerHTML = `✓ ${pos.lat}, ${pos.lng} · <a href="https://maps.apple.com/?ll=${pos.lat},${pos.lng}">haritada gör</a>`;
+  };
+  $('#getPos').onclick = takePos;
+  if (isNew) takePos();
+  $('#cancel').onclick = () => isNew ? closeSheet() : openFirm(id);
+  $('#saveF').onclick = () => {
+    sh.querySelectorAll('[data-f]').forEach(i => f[i.dataset.f] = i.value.trim());
+    if (!f.ad){ alert('Firma / nokta adı gerekli'); return; }
+    f.sehir = cleanCity(f.sehir); f.lat = pos.lat; f.lng = pos.lng;
+    f.guncelleme = new Date().toISOString();
+    if (isNew){
+      db.firms.push(f);
+      const n = $('#newNote').value.trim();
+      if ($('#newVisited').checked){ f.durum = 'ziyaret'; logVisit(f, {not: 'Sahada yeni nokta olarak eklendi' + (n ? ': ' + n : ''), konum: pos.lat ? pos.lat+','+pos.lng : ''}); }
+      else if (n) f.not = n;
+    } else f.kaynak = $('#isSaha').checked ? 'saha' : 'liste';
+    save(); openFirm(f.id); if (isNew) toast('Nokta eklendi' + (f.durum==='ziyaret' ? '. Sonucu seç.' : ''));
+  };
+  if (!isNew) $('#delF').onclick = () => { if(confirm(`"${f.ad}" ve tüm kayıtları silinsin mi?`)){ db.firms = db.firms.filter(x=>x.id!==id); save(); closeSheet(); } };
+}
+function blankFirm(){
+  return {id:uid(), ad:'', sehir:'', ilce:'', adres:'', telefon:'', yetkili:'', eposta:'', sektor:'', oncelik:'', durum:'yeni', sonuc:'', pasif:false, pasifNeden:'', hatirlatma:'', hatirlatmaNot:'', not:'', ekstra:{}, ziyaretler:[], gonderimler:[], kaynak:'liste', rut:'', harita:'', lat:'', lng:'', olusturma:new Date().toISOString(), guncelleme:''};
+}
+
+/* ---------- İçe / dışa aktarma ---------- */
+function mapHeaders(headers, MAP){
+  const map = {}, used = new Set();
+  for (const h of headers){ const n = norm(h);
+    for (const [field, alts] of Object.entries(MAP)) if (!used.has(field) && alts.some(a => norm(a) === n)){ map[h] = field; used.add(field); break; } }
+  for (const h of headers){ if (map[h]) continue;
+    const words = norm(h).split(/[^a-z0-9]+/).filter(Boolean);
+    for (const [field, alts] of Object.entries(MAP)) if (!used.has(field) && alts.some(a => norm(a).length > 2 && words.includes(norm(a)))){ map[h] = field; used.add(field); break; } }
+  for (const h of headers) if (!map[h]) map[h] = null;
+  return map;
+}
+async function readRows(file){
+  const wb = XLSX.read(file instanceof ArrayBuffer ? file : await file.arrayBuffer(), {type:'array', cellDates:true});
+  let rows = [];
+  // Dosyada "Hedef Listesi" / "Fiyatlar" gibi ana sayfa varsa sadece onu oku (özet, kontrol sayfalarını atla)
+  const main = wb.SheetNames.filter(n => /hedef|fiyatlar/i.test(n));
+  for (const name of (main.length ? main : wb.SheetNames)) rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[name], {defval:'', raw:false}).map(r=>Object.assign({__sheet:name}, r)));
+  return rows;
+}
+function cleanCity(s){ const n = norm(s); if (n==='izmir') return 'İzmir'; if (n==='istanbul') return 'İstanbul'; return String(s||'').trim(); }
+
+$('#fileImport').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value=''; if(!file) return;
+  importFirms(file, file.name);
+});
+async function importFirms(file, fileName){
+  try {
+    const rows = await readRows(file);
+    if (!rows.length){ alert('Dosyada satır bulunamadı.'); return; }
+    const headers = [...new Set(rows.flatMap(r=>Object.keys(r)))].filter(h=>h!=='__sheet');
+    const map = mapHeaders(headers, HEADER_MAP);
+    if (!Object.values(map).includes('ad')){
+      const pick = prompt('Firma adı sütunu bulunamadı. Hangi sütun firma adı?\n\n' + headers.map((h,i)=>`${i+1}) ${h}`).join('\n'), '1');
+      const i = parseInt(pick,10)-1; if (!(i>=0 && i<headers.length)) return;
+      map[headers[i]] = 'ad';
+    }
+    const defCity = Object.values(map).includes('sehir') ? '' : (prompt('Dosyada şehir sütunu yok. Bu listedeki firmaların şehri nedir? (boş bırakabilirsin)', /istanbul/i.test(fileName)?'İstanbul':/izmir/i.test(fileName)?'İzmir':'') || '');
+    const idx = new Map(db.firms.map(f => [norm(f.ad)+'|'+norm(f.sehir), f]));
+    let added=0, updated=0, skipped=0;
+    for (const r of rows){
+      const f = blankFirm();
+      for (const h of headers){
+        const v = String(r[h] ?? '').trim();
+        if (map[h]) f[map[h]] = f[map[h]] ? f[map[h]] + ' ' + v : v;
+        else if (v && !/^__EMPTY/.test(h)) f.ekstra[h] = v;
+      }
+      if (!f.ad){ skipped++; continue; }
+      f.sehir = cleanCity(f.sehir || defCity);
+      f.oncelik = (f.oncelik||'').toUpperCase().slice(0,1); if(!PRIORITIES.includes(f.oncelik)) f.oncelik='';
+      const key = norm(f.ad)+'|'+norm(f.sehir), ex = idx.get(key);
+      if (ex){
+        for (const k of ['ilce','adres','telefon','yetkili','eposta','sektor','lat','lng','oncelik','rut','harita']) if (!ex[k] && f[k]) ex[k]=f[k];
+        ex.ekstra = Object.assign({}, f.ekstra, ex.ekstra); updated++;
+      } else { db.firms.push(f); idx.set(key,f); added++; }
+    }
+    save(); fillFilters(); tab='list'; render();
+    alert(`İçe aktarma tamam.\n\nYeni: ${added}\nZaten vardı: ${updated}\nAdı boş atlanan: ${skipped}\n\nSütunlar:\n` + headers.map(h=>`${h} → ${map[h]||'ek bilgi'}`).join('\n'));
+  } catch(err){ alert('Dosya okunamadı: ' + err.message); }
+}
+
+$('#filePrice').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value=''; if(!file) return;
+  importPrices(file, file.name);
+});
+async function importPrices(file, fileName){
+  try {
+    const rows = await readRows(file);
+    if (!rows.length){ alert('Dosyada satır bulunamadı.'); return; }
+    const headers = [...new Set(rows.flatMap(r=>Object.keys(r)))].filter(h=>h!=='__sheet');
+    const map = mapHeaders(headers, PRICE_MAP), inv = {};
+    for (const h in map) if (map[h]) inv[map[h]] = h;
+    if (!inv.fiyat){ alert('Fiyat sütunu bulunamadı. Başlıklar: ' + headers.join(', ')); return; }
+    if (!inv.ad && !inv.kod){ alert('Ürün adı veya kodu sütunu bulunamadı.'); return; }
+    let defBrand = '';
+    if (!inv.marka) defBrand = prompt('Dosyada marka sütunu yok. Bu liste hangi marka? (boş bırakırsan sayfa adı kullanılır)', fileName.replace(/\.\w+$/,'')) || '';
+    const items = rows.map(r => ({
+      marka: String(inv.marka ? r[inv.marka] : (defBrand || r.__sheet)).trim(),
+      kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
+      birim: String(inv.birim ? r[inv.birim] : '').trim(), fiyat: num(r[inv.fiyat]), doviz: String(inv.doviz ? r[inv.doviz] : '').trim() || 'TL',
+    })).filter(x => x.ad && x.fiyat > 0);
+    const newBrands = new Set(items.map(x=>x.marka));
+    prices.items = prices.items.filter(x => !newBrands.has(x.marka)).concat(items);
+    prices.updated = today(); savePrices(); render();
+    alert(`Fiyat listesi yüklendi.\n\n${items.length} ürün, markalar: ${[...newBrands].join(', ')}\n\nSütunlar:\n` + headers.map(h=>`${h} → ${map[h]||'—'}`).join('\n'));
+  } catch(err){ alert('Dosya okunamadı: ' + err.message); }
+}
+async function loadBundled(path, fn){
+  try { const r = await fetch(path, {cache:'no-cache'}); if (!r.ok) throw new Error(r.status); await fn(await r.arrayBuffer(), path); }
+  catch(err){ alert('Paketteki dosya okunamadı: ' + err.message); }
+}
+
+function exportXlsx(){
+  const firms = db.firms.map(f => ({
+    'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Adres': f.adres, 'Telefon': f.telefon, 'Yetkili': f.yetkili, 'E-posta': f.eposta, 'Sektör': f.sektor,
+    'Öncelik': f.oncelik, 'Rut Günü': f.rut||'', '1. Aşama': vst(f.durum).t, '2. Aşama': (rst(f.sonuc)||{}).t||'', 'Kaynak': f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', 'Konum': f.lat&&f.lng?f.lat+','+f.lng:'', 'Aktif/Pasif': f.pasif?'Pasif':'Aktif', 'Pasif nedeni': f.pasifNeden||'',
+    'Kayıt sayısı': f.ziyaretler.length, 'Son ziyaret': lastVisit(f), 'Hatırlatma': f.hatirlatma||'', 'Hatırlatma notu': f.hatirlatmaNot||'', 'Not': f.not, ...f.ekstra }));
+  const visits = db.firms.flatMap(f => f.ziyaretler.map(v => ({
+    'Tarih': v.tarih, 'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Sonuç': v.sonuc?(rst(v.sonuc)||{}).t:'', 'Not': v.not, 'Temsilci': v.temsilci, 'Konum': v.konum||'' }))).sort((a,b)=>a['Tarih'].localeCompare(b['Tarih']));
+  const sends = db.firms.flatMap(f => f.gonderimler.map(g => ({'Tarih': g.tarih, 'Firma': f.ad, 'Şehir': f.sehir, 'Tür': g.tip==='katalog'?'Katalog':'Teklif', 'Detay': g.detay}))).sort((a,b)=>a['Tarih'].localeCompare(b['Tarih']));
+  const wb = XLSX.utils.book_new();
+  const sheet = (rows, empty) => XLSX.utils.json_to_sheet(rows.length ? rows : [empty]);
+  XLSX.utils.book_append_sheet(wb, sheet(firms, {'Firma':''}), 'Firmalar');
+  XLSX.utils.book_append_sheet(wb, sheet(visits, {'Tarih':''}), 'Ziyaretler');
+  XLSX.utils.book_append_sheet(wb, sheet(sends, {'Tarih':''}), 'Gönderimler');
+  share(new Blob([XLSX.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `ERK_saha_${today()}${db.settings.rep?'_'+db.settings.rep.replace(/\s+/g,'_'):''}.xlsx`);
+}
+function backup(){ share(new Blob([JSON.stringify({...db, prices})], {type:'application/json'}), `ERK_saha_yedek_${today()}.json`); }
+async function share(blob, name){
+  const file = new File([blob], name, {type: blob.type});
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share({files:[file], title:name}); return; } catch(e){ if (e.name==='AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('#fileRestore').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value=''; if(!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d.firms) throw new Error('Geçersiz yedek');
+    if (!confirm(`Yedekte ${d.firms.length} firma var. Mevcut veriler bununla DEĞİŞTİRİLSİN mi?`)) return;
+    if (d.prices){ prices = d.prices; savePrices(); delete d.prices; }
+    db = migrate(d); save(); fillFilters(); render(); toast('Yedek yüklendi');
+  } catch(err){ alert('Yedek okunamadı: ' + err.message); }
+});
+function wipe(){
+  if (!confirm('Tüm firmalar ve kayıtlar silinecek. Emin misin?')) return;
+  if (prompt('Onay için SIL yaz') !== 'SIL') return;
+  db.firms = []; save(); fillFilters(); render(); toast('Silindi');
+}
+function loadSample(){
+  const s = [
+    ['Ege Gıda Ltd.','İzmir','Bornova','Kazımdirik Mah. 372/5 Sk.','0532 000 00 01','Ahmet Y.','Gıda','A'],
+    ['Karşıyaka Yapı Market','İzmir','Karşıyaka','Cemal Gürsel Cd. No:10','0532 000 00 02','Ayşe K.','Yapı','B'],
+    ['Konak Tekstil','İzmir','Konak','Kemeraltı Çarşısı','0532 000 00 03','','Tekstil','C'],
+    ['Boğaziçi Lojistik','İstanbul','Beşiktaş','Barbaros Blv. No:5','0532 000 00 04','Mehmet D.','Lojistik','A'],
+    ['Kadıköy Kafe Zinciri','İstanbul','Kadıköy','Moda Cd. No:20','0532 000 00 05','Zeynep A.','Yiyecek-İçecek','B'],
+    ['İkitelli Metal San.','İstanbul','Başakşehir','İkitelli OSB','0532 000 00 06','Hasan T.','Metal','A'],
+  ];
+  for (const [ad,sehir,ilce,adres,telefon,yetkili,sektor,oncelik] of s){
+    if (db.firms.some(f=>f.ad===ad)) continue;
+    db.firms.push(Object.assign(blankFirm(), {ad,sehir,ilce,adres,telefon,yetkili,sektor,oncelik, ekstra:{'Kaynak':'Örnek veri'}}));
+  }
+  if (!db.settings.catalogs.length) db.settings.catalogs = [{marka:'Örnek Marka A', url:'https://ornek.com/katalog-a.pdf'},{marka:'Örnek Marka B', url:'https://ornek.com/katalog-b.pdf'}];
+  if (!prices.items.length){
+    prices.items = [
+      {marka:'Örnek Marka A', kod:'A-100', ad:'Ürün A 1 L', birim:'adet', fiyat:250, doviz:'TL'},
+      {marka:'Örnek Marka A', kod:'A-200', ad:'Ürün A 5 L', birim:'adet', fiyat:1100, doviz:'TL'},
+      {marka:'Örnek Marka B', kod:'B-10',  ad:'Ürün B Koli (12li)', birim:'koli', fiyat:840, doviz:'TL'},
+    ]; prices.updated = today(); savePrices();
+    db.settings.discounts['Örnek Marka A'] = 15;
+  }
+  save(); fillFilters(); tab='list'; render(); toast('Örnek veri yüklendi');
+}
+
+/* ---------- Olaylar ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; window.scrollTo(0,0); render(); });
+$('#main').addEventListener('click', e => { const c = e.target.closest('.firm'); if (c) openFirm(c.dataset.id); });
+$('#fab').onclick = () => editFirm(null);
+$('#fSort').addEventListener('input', async () => { if ($('#fSort').value==='near'){ const p = await getPos(); if (!p){ alert('Konum alınamadı. iPhone Ayarlar > Gizlilik > Konum Servisleri > Safari açık olmalı.'); return; } myPos = p.split(',').map(Number); } render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateDue(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+fillFilters(); render();
+</script>
+</body>
+</html>
