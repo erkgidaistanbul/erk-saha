@@ -142,6 +142,7 @@ const RESULT_ST = [
   {k:'teklif',     t:'Fiyat teklifi',           c:'#8e44ad', ic:'💰'},
   {k:'siparis',    t:'Sipariş alındı',          c:'#27ae60', ic:'✓'},
 ];
+const MAX_ISKONTO = 5;          // Saha personelinin verebileceği en yüksek iskonto (%)
 const REMIND_DAYS = 7;            // "Yetkili yok" sonrası hatırlatma (gün)
 const PRIORITIES = ['', 'A', 'B', 'C'];
 // Hedef listesi Excel başlıkları -> uygulama alanları
@@ -396,11 +397,11 @@ function renderSettings(m){
     <button class="btn sec full" id="catAdd">+ Katalog ekle</button></div>
 
   <div class="card"><b>Fiyat listeleri ve iskonto</b>
-    <p class="hint">Sütunlar: Marka, Ürün kodu, Ürün adı, Birim, Liste fiyatı, Döviz. Yeni dosya yüklenince aynı markanın eski fiyatları değişir. ${prices.items.length?`<br>Yüklü: <b>${prices.items.length}</b> ürün, ${br.length} marka (${fmtD(prices.updated)})`:'<br>Henüz fiyat listesi yok.'}</p>
-    <button class="btn full" onclick="loadBundled('fiyat-listesi.xlsx', importPrices)">⭐ Namet + Deliz fiyat listesini yükle</button>
+    <p class="hint">ERK fiyat listesi (KOD, ÜRÜN ADI, SATIŞ FİYATI) ya da Marka, Ürün kodu, Ürün adı, Liste fiyatı sütunlu dosya. Alış fiyatı ve maliyet okunmaz. Yeni dosya yüklenince aynı markanın eski fiyatları değişir. ${prices.items.length?`<br>Yüklü: <b>${prices.items.length}</b> ürün, ${br.length} marka (${fmtD(prices.updated)})`:'<br>Henüz fiyat listesi yok.'}</p>
+    <button class="btn full" onclick="loadBundled('fiyat-listesi.xlsx', importPrices)">⭐ ERK fiyat listesini yükle</button>
     <button class="btn sec full" style="margin-top:6px" onclick="$('#filePrice').click()">📥 Başka bir fiyat listesi içe aktar</button>
-    <label>Varsayılan iskonto (%)</label><input type="number" inputmode="decimal" data-s="defaultDiscount" value="${esc(S.defaultDiscount)}">
-    ${br.map(b=>`<label>${esc(b)} iskontosu (%)</label><input type="number" inputmode="decimal" data-disc="${esc(b)}" value="${esc(S.discounts[b] ?? '')}" placeholder="varsayılan: ${esc(S.defaultDiscount)}">`).join('')}
+    <label>Varsayılan iskonto (%) · en fazla %${MAX_ISKONTO}</label><input type="number" inputmode="decimal" min="0" max="${MAX_ISKONTO}" data-s="defaultDiscount" value="${esc(S.defaultDiscount)}">
+    ${br.map(b=>`<label>${esc(b)} iskontosu (%)</label><input type="number" inputmode="decimal" min="0" max="${MAX_ISKONTO}" data-disc="${esc(b)}" value="${esc(S.discounts[b] ?? '')}" placeholder="varsayılan: ${esc(S.defaultDiscount)}">`).join('')}
     ${prices.items.length?`<button class="btn red full" style="margin-top:10px" id="priceClear">Fiyat listelerini sil</button>`:''}</div>
 
   <div class="card"><b>Dışa aktar ve yedek</b>
@@ -411,16 +412,17 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.6</p></div>`;
-  m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
-  m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else S.discounts[i.dataset.disc] = num(i.value); save(); toast('İskonto kaydedildi'); }));
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.7</p></div>`;
+  m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.dataset.s==='defaultDiscount' ? capDisc(i.value) : i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
+  m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else { S.discounts[i.dataset.disc] = capDisc(i.value); i.value = S.discounts[i.dataset.disc]; } save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { S.catalogs.splice(+b.dataset.cdel,1); save(); render(); });
   $('#syncNow').onclick = () => syncNow(true);
   $('#catAdd').onclick = () => { S.catalogs.push({marka:'', url:''}); save(); render(); };
   if ($('#priceClear')) $('#priceClear').onclick = () => { if (confirm('Tüm fiyat listeleri silinsin mi?')){ prices = {items:[], updated:''}; savePrices(); render(); } };
 }
-function discountFor(b){ const d = db.settings.discounts[b]; return d === undefined || d === '' ? num(db.settings.defaultDiscount) : num(d); }
+const capDisc = d => Math.min(MAX_ISKONTO, Math.max(0, num(d)));
+function discountFor(b){ const d = db.settings.discounts[b]; return capDisc(d === undefined || d === '' ? db.settings.defaultDiscount : d); }
 
 /* ---------- Firma kartı ---------- */
 function logVisit(f, extra){
@@ -590,16 +592,19 @@ function quoteBuilder(f){
   }
   const sel = {}; // ürün index -> adet
   p.innerHTML = `<div class="panel"><b>Fiyat teklifi</b>
-    <div class="row"><select id="qBrand">${br.map(b=>`<option>${esc(b)}</option>`).join('')}</select><div style="flex:.6"><input type="number" inputmode="decimal" id="qDisc" placeholder="İsk. %"></div></div>
+    <select id="qBrand">${br.map(b=>`<option>${esc(b)}</option>`).join('')}</select>
+    <label>Genel iskonto (tüm listeye) · en fazla %${MAX_ISKONTO}</label>
+    <div class="row" id="qChips">${Array.from({length:MAX_ISKONTO+1},(_,i)=>`<button class="btn sec" style="flex:1;padding:8px 0" data-qd="${i}">%${i}</button>`).join('')}</div>
+    <input type="hidden" id="qDisc">
     <input type="search" id="qSearch" placeholder="Ürün ara (kod / ad)">
     <label class="chk"><input type="checkbox" id="qAll"> Markanın tüm listesini gönder</label>
     <div id="qList" style="max-height:340px;overflow-y:auto"></div>
     <div id="qSum" class="banner" style="margin-top:8px"></div>
     <button class="btn wa full" id="qWa">WhatsApp'tan teklif gönder</button>
     <button class="btn sec full" id="qXls" style="margin-top:6px">Excel teklif dosyası paylaş</button>
-    <p class="hint">Net fiyat = liste fiyatı − marka iskontosu (KDV hariç). İskontoyu bu teklif için değiştirebilirsin.</p></div>`;
+    <p class="hint">Net fiyat = liste fiyatı − genel iskonto (KDV hariç). Personel en fazla %${MAX_ISKONTO} iskonto verebilir.</p></div>`;
   const brand = () => $('#qBrand').value;
-  const disc = () => $('#qDisc').value==='' ? discountFor(brand()) : num($('#qDisc').value);
+  const disc = () => $('#qDisc').value==='' ? discountFor(brand()) : capDisc($('#qDisc').value);
   const net = it => Math.round(it.fiyat * (1 - disc()/100) * 100) / 100;
   const lines = () => {
     if ($('#qAll').checked) return prices.items.filter(it=>it.marka===brand()).map(it=>({it, adet:0}));
@@ -610,9 +615,9 @@ function quoteBuilder(f){
     $('#qSum').innerHTML = $('#qAll').checked ? `${esc(brand())} tüm liste: ${L.length} ürün, %${disc()} iskonto` : `${L.length} kalem · %${disc()} iskonto · Toplam: <b>${money(tot,cur)}</b> + KDV`;
   };
   const drawList = () => {
-    $('#qDisc').placeholder = 'İsk. % (' + discountFor(brand()) + ')';
+    const d0 = disc(); $('#qChips').querySelectorAll('[data-qd]').forEach(b => { const on = +b.dataset.qd === d0; b.classList.toggle('sec', !on); });
     const q = norm($('#qSearch').value);
-    const items = prices.items.map((it,i)=>[it,i]).filter(([it])=>it.marka===brand() && (!q || norm(it.kod+' '+it.ad).includes(q)));
+    const items = prices.items.map((it,i)=>[it,i]).filter(([it])=>it.marka===brand() && (!q || norm(it.kod+' '+it.ad+' '+(it.grup||'')).includes(q)));
     $('#qList').innerHTML = (items.slice(0,200).map(([it,i])=>`<div class="prod"><input type="checkbox" data-pi="${i}" ${sel[i]?'checked':''}><div class="pn"><b>${esc(it.ad)}</b><br><span class="hint">${esc(it.kod)} · liste ${money(it.fiyat,it.doviz)} → <b>${money(net(it),it.doviz)}</b>${it.birim?' / '+esc(it.birim):''}</span></div><input type="number" inputmode="numeric" min="0" data-pq="${i}" value="${sel[i]||''}" placeholder="adet"></div>`).join('') + (items.length>200?'<p class="hint">İlk 200 ürün. Aramayı daralt.</p>':'')) || '<p class="hint">Ürün yok.</p>';
     $('#qList').querySelectorAll('[data-pi]').forEach(c => c.onchange = () => { const i=c.dataset.pi; sel[i] = c.checked ? (sel[i]||1) : 0; $(`[data-pq="${i}"]`).value = sel[i]||''; sum(); });
     $('#qList').querySelectorAll('[data-pq]').forEach(c => c.oninput = () => { const i=c.dataset.pq; sel[i] = Math.max(0, parseInt(c.value)||0); $(`[data-pi="${i}"]`).checked = sel[i]>0; sum(); });
@@ -637,7 +642,8 @@ function quoteBuilder(f){
     if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Teklif sonrası takip'; }
     save();
   };
-  $('#qBrand').onchange = drawList; $('#qSearch').oninput = drawList; $('#qDisc').oninput = drawList; $('#qAll').onchange = drawList;
+  $('#qBrand').onchange = () => { $('#qDisc').value = ''; drawList(); }; $('#qSearch').oninput = drawList; $('#qAll').onchange = drawList;
+  $('#qChips').querySelectorAll('[data-qd]').forEach(b => b.onclick = () => { $('#qDisc').value = b.dataset.qd; drawList(); });
   $('#qWa').onclick = () => { const t = quoteText(); if (!t){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; } record('WhatsApp'); location.href = waLink(f.telefon, t); setTimeout(()=>openFirm(f.id,true), 800); };
   $('#qXls').onclick = () => {
     const L = lines(); if (!L.length){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; }
@@ -921,9 +927,47 @@ $('#filePrice').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value=''; if(!file) return;
   importPrices(file, file.name);
 });
+/* ERK fiyat listesi biçimi: başlık satırı KOD / ÜRÜN ADI / SATIŞ FİYATI,
+   marka satırları (yanında "ERK İSTANBUL"), grup satırları (kodsuz).
+   Alış fiyatı, karlılık ve maliyet sütunları okunmaz. */
+function parseErkPrices(buf){
+  const wb = XLSX.read(buf, {type:'array', cellDates:true});
+  for (const name of wb.SheetNames){
+    const A = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:'', raw:true});
+    const hi = A.findIndex(r => r.some(c => norm(c)==='kod') && r.some(c => /satis fiyat/.test(norm(c))));
+    if (hi < 0) continue;
+    const H = A[hi].map(norm), cK = H.indexOf('kod'), cA = H.findIndex(h => /urun ad/.test(h)), cF = H.findIndex(h => /satis fiyat/.test(h));
+    if (cA < 0) continue;
+    const BR = {'pratik tabak':'Pratik Tabak','namet':'Namet','gourmesta':'Gourmesta','sungusto':'Sungusto','mr waffle':'Mr Waffle','deliz':'Deliz'};
+    let marka = '', grup = ''; const items = [];
+    for (let i = hi+1; i < A.length; i++){
+      const r = A[i], kod = String(r[cK] ?? '').trim(), ad = String(r[cA] ?? '').replace(/\s+/g,' ').trim();
+      if (!ad) continue;
+      if (!kod){
+        const n = norm(ad).replace(/^[\/\s]+/,'');
+        if (r.some(c => /erk istanbul/.test(norm(c))) || BR[n]) { marka = BR[n] || ad.replace(/^[\/\s]+/,''); grup = ''; }
+        else grup = ad;
+        continue;
+      }
+      const f = typeof r[cF] === 'number' ? r[cF] : num(r[cF]);
+      if (f > 0) items.push({marka: marka || 'Pratik Tabak', grup, kod, ad, birim:'', fiyat: Math.round(f*100)/100, doviz:'TL'});
+    }
+    if (items.length) return items;
+  }
+  return null;
+}
 async function importPrices(file, fileName, quiet){
   try {
-    const rows = await readRows(file);
+    const buf = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
+    const erk = parseErkPrices(buf);
+    if (erk){
+      const nb = new Set(erk.map(x=>x.marka));
+      prices.items = prices.items.filter(x => !nb.has(x.marka)).concat(erk);
+      prices.updated = today(); savePrices(); render();
+      if (quiet) return {items: erk.length};
+      alert(`Fiyat listesi yüklendi.\n\n${erk.length} ürün, markalar: ${[...nb].join(', ')}`); return;
+    }
+    const rows = await readRows(buf);
     if (!rows.length){ alert('Dosyada satır bulunamadı.'); return; }
     const headers = [...new Set(rows.flatMap(r=>Object.keys(r)))].filter(h=>h!=='__sheet');
     const map = mapHeaders(headers, PRICE_MAP), inv = {};
@@ -934,7 +978,7 @@ async function importPrices(file, fileName, quiet){
     if (!inv.marka && !quiet) defBrand = prompt('Dosyada marka sütunu yok. Bu liste hangi marka? (boş bırakırsan sayfa adı kullanılır)', fileName.replace(/\.\w+$/,'')) || '';
     const items = rows.map(r => ({
       marka: String(inv.marka ? r[inv.marka] : (defBrand || r.__sheet)).trim(),
-      kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
+      grup: String(r['Grup'] ?? '').trim(), kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
       birim: String(inv.birim ? r[inv.birim] : '').trim(), fiyat: num(r[inv.fiyat]), doviz: String(inv.doviz ? r[inv.doviz] : '').trim() || 'TL',
     })).filter(x => x.ad && x.fiyat > 0);
     const newBrands = new Set(items.map(x=>x.marka));
