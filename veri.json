@@ -1,7 +1,8 @@
 {
-  "surum": "2026-12-10-1",
+  "surum": "2026-12-12-1",
   "hedef": "hedef-listesi.xlsx",
   "fiyat": "fiyat-listesi.xlsx",
   "kataloglar": [],
-  "iskontolar": {}
+  "iskontolar": {},
+  "rapor_url": "https://script.google.com/macros/s/AKfycbxqHpz-45TYbNH4wWAAtWr0SS_P00bnTmb2GczAJUnE_cYEb4b9oIjNOUeyYeK1avQe/exec"
 }
