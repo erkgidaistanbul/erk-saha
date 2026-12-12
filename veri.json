@@ -1,8 +1,21 @@
 {
-  "surum": "2026-12-12-3",
+  "surum": "2026-12-12-4",
   "hedef": "hedef-listesi.xlsx",
   "fiyat": "fiyat-listesi.xlsx",
-  "kataloglar": [],
+  "kataloglar": [
+    {
+      "marka": "Pratik Tabak",
+      "url": "https://erkgidaistanbul.github.io/erk-saha/kataloglar/pratik-tabak-katalog-2026.pdf"
+    },
+    {
+      "marka": "Tost Kafalı",
+      "url": "https://erkgidaistanbul.github.io/erk-saha/kataloglar/tost-kafali-katalog.pdf"
+    },
+    {
+      "marka": "Sungusto",
+      "url": "https://erkgidaistanbul.github.io/erk-saha/kataloglar/sungusto-katalog.pdf"
+    }
+  ],
   "iskontolar": {},
   "rapor_url": "https://script.google.com/macros/s/AKfycbxqHpz-45TYbNH4wWAAtWr0SS_P00bnTmb2GczAJUnE_cYEb4b9oIjNOUeyYeK1avQe/exec"
 }
