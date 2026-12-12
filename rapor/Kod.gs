@@ -2,7 +2,7 @@
  * ERK Saha – Ortak kayıt servisi (Google Apps Script)
  * Bu kod "ERK Saha – Ortak Kayıt ve Günlük Rapor" tablosuna bağlıdır.
  * Telefonlardaki uygulama ziyaret kayıtlarını buraya gönderir.
- * Her akşam 19:00'da tablonun sahibine günlük rapor e-postası gider.
+ * Pazar hariç her akşam 19:00'da tablonun sahibine günlük rapor e-postası gider.
  */
 const TZ = 'Europe/Istanbul';
 
@@ -71,6 +71,7 @@ function gunlukTetikleyiciKur_() {
 
 /** Her akşam çalışır: bugünün kayıtlarını temsilci bazında özetleyip e-posta atar. */
 function gunlukRapor() {
+  if (Utilities.formatDate(new Date(), TZ, 'u') === '7') return; // Pazar: saha çalışması yok, rapor gönderilmez
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const zs = ss.getSheetByName('Ziyaretler');
   const bugun = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
