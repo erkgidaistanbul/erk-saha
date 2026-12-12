@@ -92,7 +92,6 @@ table.mini .r{text-align:right;white-space:nowrap}
         <option value="pasif">Pasifler</option>
         <option value="">Hepsi</option>
       </select>
-      <select id="fRut"></select>
       <select id="fSrc">
         <option value="">Liste + saha</option>
         <option value="liste">Sadece listeden</option>
@@ -247,27 +246,14 @@ function fillFilters(){
   $('#fDist').value = dists.includes(d) ? d : '';
   $('#fStage').innerHTML = '<option value="">Tüm durumlar</option><option value="yeni">Ziyaret edilmedi</option><option value="ziyaret">Ziyaret edildi (sonuçsuz)</option>' + RESULT_ST.map(x=>`<option value="${x.k}">↳ ${x.t}</option>`).join('');
   $('#fStage').value = s;
-  const ru = $('#fRut').value;
-  const ruts = [...new Set(db.firms.map(f=>rutDay(f.rut)).filter(Boolean))].sort();
-  const tday = todayRut(ruts);
-  $('#fRut').innerHTML = '<option value="">Tüm rut günleri</option>' + (tday?`<option value="${esc(tday)}">📅 Bugünün rutu (${esc(tday.replace(/^\d-/,''))})</option>`:'') + ruts.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
-  $('#fRut').value = ruts.includes(ru) ? ru : '';
-  $('#fRut').style.display = ruts.length ? '' : 'none';
 }
-// "2-Salı (önerilen)" -> "2-Salı"
-function rutDay(r){ return String(r||'').replace(/\s*\(.*\)\s*$/,'').trim(); }
-function todayRut(ruts){
-  const names = ['pazar','pazartesi','sali','carsamba','persembe','cuma','cumartesi'];
-  const t = names[new Date().getDay()];
-  return ruts.find(r => norm(r).replace(/^\d-/,'') === t) || '';
-}
-['#q','#fCity','#fDist','#fStage','#fActive','#fSrc','#fRut'].forEach(id => $(id).addEventListener('input', () => { if(id==='#fCity') fillFilters(); render(); }));
+['#q','#fCity','#fDist','#fStage','#fActive','#fSrc'].forEach(id => $(id).addEventListener('input', () => { if(id==='#fCity') fillFilters(); render(); }));
 
 function lastVisit(f){ return f.ziyaretler.length ? f.ziyaretler[f.ziyaretler.length-1].tarih : ''; }
 function filtered(){
-  const q = norm($('#q').value), ru = $('#fRut').value, src = $('#fSrc').value, c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value, a = $('#fActive').value, so = $('#fSort').value;
+  const q = norm($('#q').value), src = $('#fSrc').value, c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value, a = $('#fActive').value, so = $('#fSort').value;
   const r = db.firms.filter(f =>
-    (!c || f.sehir===c) && (!d || f.ilce===d) && (!src || f.kaynak===src) && (!ru || rutDay(f.rut)===ru) &&
+    (!c || f.sehir===c) && (!d || f.ilce===d) && (!src || f.kaynak===src) &&
     (!a || (a==='pasif') === !!f.pasif) &&
     (!s || (f.durum==='yeni' ? s==='yeni' : (f.sonuc ? f.sonuc===s : s==='ziyaret'))) &&
     (!q || norm([f.ad,f.ilce,f.sehir,f.yetkili,f.telefon,f.adres,f.sektor,f.not].join(' ')).includes(q)));
@@ -305,7 +291,7 @@ function firmRow(f){
   return `<div class="card firm ${f.pasif?'pasif':''}" data-id="${f.id}"><div class="b">
       <div class="n">${f.oncelik?`<b>[${esc(f.oncelik)}]</b> `:''}${esc(f.ad)}</div>
       <div class="m">${dist(f)!=null?`<b>${fmtKm(dist(f))}</b> · `:''}${esc(meta)}${line2?' · '+esc(line2):''}</div>
-      <div class="m">${badges(f)}${f.rut?` <span class="badge" style="background:#e8eef5;color:#0f4c81">${esc(rutDay(f.rut).replace(/^\d-/,''))}</span>`:''}</div>
+      <div class="m">${badges(f)}</div>
       ${lv||f.hatirlatma?`<div class="m">${lv?'son ziyaret: '+fmtD(lv):''}${f.hatirlatma?` · <span class="${due?'due':''}">🔔 ${fmtD(f.hatirlatma)}</span>`:''}</div>`:''}
     </div></div>`;
 }
@@ -322,7 +308,7 @@ function render(){
     const r = filtered();
     const routable = r.filter(f=>!f.pasif && f.durum==='yeni').length;
     m.innerHTML = `<div class="count">${r.length} / ${db.firms.length} firma</div>`
-      + (routable && routable <= 80 ? `<button class="btn full" id="routeBtn" style="margin-bottom:10px">🧭 Bu ${routable} noktayı en kısa yola göre sırala</button>` : (routable > 80 ? `<div class="hint" style="margin:0 4px 8px">🧭 Rut sıralaması için rut günü ya da ilçe seç (en fazla 80 nokta).</div>` : '')) + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
+      + (routable && routable <= 300 ? `<button class="btn full" id="routeBtn" style="margin-bottom:10px">🧭 Bu ${routable} noktayı en kısa yola göre sırala</button>` : (routable > 300 ? `<div class="hint" style="margin:0 4px 8px">🧭 Rut sıralaması için ilçe seç ya da aramayı daralt (en fazla 300 nokta).</div>` : '')) + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
   }
   else if (tab==='today'){
     const t = today();
@@ -450,7 +436,6 @@ function openFirm(id, keepScroll){
     ${f.telefon?`<div class="kv"><span>Telefon:</span> ${esc(f.telefon)}</div>`:''}
     ${f.eposta?`<div class="kv"><span>E-posta:</span> ${esc(f.eposta)}</div>`:''}
     ${f.sektor?`<div class="kv"><span>Segment:</span> ${esc(f.sektor)}</div>`:''}
-    ${f.rut?`<div class="kv"><span>Rut günü:</span> ${esc(f.rut)}</div>`:''}
     ${extra.map(([k,v])=>`<div class="kv"><span>${esc(k)}:</span> ${/^https?:\/\//.test(v)?`<a href="${esc(v)}">link</a>`:/^\d{4,}$/.test(v)?Number(v).toLocaleString('tr-TR'):esc(v)}</div>`).join('')}
     <div class="row">
       ${tel?`<a class="btn" href="tel:${esc(tel)}">📞 Ara</a><a class="btn wa" href="${waLink(tel,'')}">WhatsApp</a>`:''}
@@ -996,7 +981,7 @@ async function loadBundled(path, fn){
 function exportXlsx(){
   const firms = db.firms.map(f => ({
     'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Adres': f.adres, 'Telefon': f.telefon, 'Yetkili': f.yetkili, 'E-posta': f.eposta, 'Sektör': f.sektor,
-    'Öncelik': f.oncelik, 'Rut Günü': f.rut||'', '1. Aşama': vst(f.durum).t, '2. Aşama': (rst(f.sonuc)||{}).t||'', 'Kaynak': f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', 'Konum': f.lat&&f.lng?f.lat+','+f.lng:'', 'Aktif/Pasif': f.pasif?'Pasif':'Aktif', 'Pasif nedeni': f.pasifNeden||'',
+    'Öncelik': f.oncelik, '1. Aşama': vst(f.durum).t, '2. Aşama': (rst(f.sonuc)||{}).t||'', 'Kaynak': f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', 'Konum': f.lat&&f.lng?f.lat+','+f.lng:'', 'Aktif/Pasif': f.pasif?'Pasif':'Aktif', 'Pasif nedeni': f.pasifNeden||'',
     'Kayıt sayısı': f.ziyaretler.length, 'Son ziyaret': lastVisit(f), 'Hatırlatma': f.hatirlatma||'', 'Hatırlatma notu': f.hatirlatmaNot||'', 'Not': f.not, ...f.ekstra }));
   const visits = db.firms.flatMap(f => f.ziyaretler.map(v => ({
     'Tarih': v.tarih, 'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Sonuç': v.sonuc?(rst(v.sonuc)||{}).t:'', 'Not': v.not, 'Temsilci': v.temsilci, 'Konum': v.konum||'' }))).sort((a,b)=>a['Tarih'].localeCompare(b['Tarih']));
@@ -1108,7 +1093,7 @@ function islemOf(v){
 function pending(){
   const sent = new Set(db.settings.syncedIds || []), out = [];
   for (const f of db.firms){
-    const base = {noktaId:f.id, nokta:f.ad, sehir:f.sehir, ilce:f.ilce, rut:f.rut||'', kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi'};
+    const base = {noktaId:f.id, nokta:f.ad, sehir:f.sehir, ilce:f.ilce, rut:'', kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi'};
     for (const v of f.ziyaretler){ if (!v.kayit) continue; const id = f.id+'|'+v.kayit; if (sent.has(id)) continue;
       const [islem, sonuc] = islemOf(v);
       out.push({f, k: Object.assign({id, zaman:v.kayit, temsilci:v.temsilci||db.settings.rep||'', islem, sonuc, not:v.not||'', konum:v.konum||''}, base)}); }
@@ -1133,7 +1118,7 @@ async function syncNow(manual){
   syncing = true;
   try {
     const now = new Date().toISOString();
-    const body = {kayitlar: P.map(x=>x.k), noktalar: touched.slice(0, 500).map(f => ({id:f.id, ad:f.ad, sehir:f.sehir, ilce:f.ilce, rut:f.rut||'', oncelik:f.oncelik||'',
+    const body = {kayitlar: P.map(x=>x.k), noktalar: touched.slice(0, 500).map(f => ({id:f.id, ad:f.ad, sehir:f.sehir, ilce:f.ilce, rut:'', oncelik:f.oncelik||'',
       kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', asama1:vst(f.durum).t, asama2:(rst(f.sonuc)||{}).t||'', aktif:f.pasif?'Pasif':'Aktif',
       sonZiyaret:lastVisit(f), temsilci:db.settings.rep||'', hatirlatma:f.hatirlatma||'', telefon:f.telefon||'', konum:f.lat&&f.lng?f.lat+','+f.lng:'', guncelleme:f.guncelleme||''}))};
     const r = await fetch(S.syncUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
