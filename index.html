@@ -219,6 +219,7 @@ function migrate(d){
   return d;
 }
 function save(){
+  if (typeof scheduleSync === 'function') scheduleSync();
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch(e){ alert('Kaydedilemedi: telefon depolama alanı dolu olabilir. Ayarlar > Yedek al.'); }
   updateDue();
@@ -373,6 +374,11 @@ function brands(){ return [...new Set(prices.items.map(p=>p.marka).filter(Boolea
 function renderSettings(m){
   const S = db.settings, br = brands();
   m.innerHTML = `
+  <div class="card"><b>Ortak kayıt (merkeze gönderim)</b>
+    <p class="hint" id="syncInfo">${syncStatus()}</p>
+    ${!S.rep?'<p class="due">Raporda adının görünmesi için aşağıya "Saha temsilcisi adı"nı yaz.</p>':''}
+    <button class="btn sec full" id="syncNow">⇅ Şimdi gönder</button>
+    <label>Kayıt servisi adresi</label><input type="url" data-s="syncUrl" value="${esc(S.syncUrl||'')}" placeholder="Otomatik gelir"></div>
   <div class="card"><b>Kişiler</b>
     <label>Saha temsilcisi adı</label><input type="text" data-s="rep" value="${esc(S.rep)}" placeholder="Örn. Ahmet">
     <label>Temsilci WhatsApp no</label><input type="tel" data-s="repTel" value="${esc(S.repTel)}" placeholder="05xx xxx xx xx">
@@ -405,11 +411,12 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.5</p></div>`;
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.6</p></div>`;
   m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else S.discounts[i.dataset.disc] = num(i.value); save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { S.catalogs.splice(+b.dataset.cdel,1); save(); render(); });
+  $('#syncNow').onclick = () => syncNow(true);
   $('#catAdd').onclick = () => { S.catalogs.push({marka:'', url:''}); save(); render(); };
   if ($('#priceClear')) $('#priceClear').onclick = () => { if (confirm('Tüm fiyat listeleri silinsin mi?')){ prices = {items:[], updated:''}; savePrices(); render(); } };
 }
@@ -1035,12 +1042,71 @@ async function autoUpdate(){
       db.settings.catalogs = db.settings.catalogs.filter(c => c.marka && !/^Örnek Marka/.test(c.marka));
       if (v.kataloglar.length) msg.push('kataloglar');
     }
+    if (v.rapor_url && v.rapor_url !== db.settings.syncUrl) db.settings.syncUrl = v.rapor_url;
     if (v.iskontolar) for (const [b,d] of Object.entries(v.iskontolar)) if (db.settings.discounts[b] === undefined) db.settings.discounts[b] = d;
     db.settings.dataVer = v.surum; save(); fillFilters(); render();
     toast('Listeler güncellendi' + (msg.length ? ': ' + msg.join(', ') : ''));
   } catch(e){ console.warn('Otomatik güncelleme başarısız', e); }
 }
 autoUpdate();
+
+/* ---------- Ortak kayıt: merkeze (Google E-Tablo) gönderim ----------
+   Her ziyaret / sonuç / not / gönderim bir kez gönderilir (kayıt kimliğiyle).
+   İnternet yoksa bekler, bağlantı gelince kendiliğinden gönderir. */
+let syncTimer = null, syncing = false;
+function scheduleSync(){ clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000); }
+function islemOf(v){
+  if (v.sonuc) return ['Sonuç', (rst(v.sonuc)||{}).t || v.sonuc];
+  if (v.not === 'Ziyaret edildi') return ['Ziyaret', ''];
+  if (/^Sahada yeni nokta/.test(v.not||'')) return ['Yeni nokta', ''];
+  return ['Not', ''];
+}
+function pending(){
+  const sent = new Set(db.settings.syncedIds || []), out = [];
+  for (const f of db.firms){
+    const base = {noktaId:f.id, nokta:f.ad, sehir:f.sehir, ilce:f.ilce, rut:f.rut||'', kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi'};
+    for (const v of f.ziyaretler){ if (!v.kayit) continue; const id = f.id+'|'+v.kayit; if (sent.has(id)) continue;
+      const [islem, sonuc] = islemOf(v);
+      out.push({f, k: Object.assign({id, zaman:v.kayit, temsilci:v.temsilci||db.settings.rep||'', islem, sonuc, not:v.not||'', konum:v.konum||''}, base)}); }
+    for (const g of f.gonderimler){ if (!g.kayit) continue; const id = f.id+'|g|'+g.kayit; if (sent.has(id)) continue;
+      out.push({f, k: Object.assign({id, zaman:g.kayit, temsilci:db.settings.rep||'', islem:'Gönderim', sonuc:g.tip==='katalog'?'Katalog':'Teklif', not:g.detay||'', konum:''}, base)}); }
+  }
+  return out;
+}
+function syncStatus(){
+  const S = db.settings; if (!S.syncUrl) return 'Merkez kayıt henüz bağlanmadı. Kayıtlar telefonda tutuluyor.';
+  const n = pending().length;
+  return (S.lastSync ? 'Son gönderim: ' + new Date(S.lastSync).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) + '. ' : '') + (n ? `<b>${n} kayıt gönderilmeyi bekliyor.</b>` : 'Tüm kayıtlar merkezde ✓');
+}
+async function syncNow(manual){
+  const S = db.settings; if (!S.syncUrl || syncing) return;
+  if (!navigator.onLine){ if (manual) toast('İnternet yok, bağlantı gelince gönderilecek'); return; }
+  const P = pending().slice(0, 300);
+  const since = S.lastSyncFirm || '';
+  const touched = db.firms.filter(f => (f.guncelleme||'') > since);
+  P.forEach(x => { if (!touched.includes(x.f)) touched.push(x.f); });
+  if (!P.length && !touched.length){ if (manual) toast('Gönderilecek yeni kayıt yok'); return; }
+  syncing = true;
+  try {
+    const now = new Date().toISOString();
+    const body = {kayitlar: P.map(x=>x.k), noktalar: touched.slice(0, 500).map(f => ({id:f.id, ad:f.ad, sehir:f.sehir, ilce:f.ilce, rut:f.rut||'', oncelik:f.oncelik||'',
+      kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', asama1:vst(f.durum).t, asama2:(rst(f.sonuc)||{}).t||'', aktif:f.pasif?'Pasif':'Aktif',
+      sonZiyaret:lastVisit(f), temsilci:db.settings.rep||'', hatirlatma:f.hatirlatma||'', telefon:f.telefon||'', konum:f.lat&&f.lng?f.lat+','+f.lng:'', guncelleme:f.guncelleme||''}))};
+    const r = await fetch(S.syncUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.hata || 'sunucu hatası');
+    S.syncedIds = (S.syncedIds || []).concat(P.map(x=>x.k.id));
+    if (touched.length <= 500) S.lastSyncFirm = now;
+    S.lastSync = now;
+    localStorage.setItem(KEY, JSON.stringify(db));
+    if (manual) toast('Merkeze gönderildi ✓');
+    if (pending().length) setTimeout(() => syncNow(false), 1500);
+  } catch(e){ if (manual) toast('Gönderilemedi: ' + e.message); }
+  finally { syncing = false; if ($('#syncInfo')) $('#syncInfo').innerHTML = syncStatus(); }
+}
+window.addEventListener('online', () => syncNow(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(false); });
+setTimeout(() => syncNow(false), 2500);
 </script>
 </body>
 </html>

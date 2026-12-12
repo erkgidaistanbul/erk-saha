@@ -1,4 +1,4 @@
-const CACHE = 'erk-saha-v6';
+const CACHE = 'erk-saha-v7';
 const FILES = ['./', './index.html', './manifest.json', './xlsx.mini.min.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './hedef-listesi.xlsx', './fiyat-listesi.xlsx', './veri.json'];
 
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 });
 // Önce ağ, yoksa önbellek: güncellemeler internet varken gelir, sahada çevrimdışı da çalışır.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();
