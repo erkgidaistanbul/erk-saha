@@ -308,7 +308,7 @@ function render(){
     const r = filtered();
     const routable = r.filter(f=>!f.pasif && f.durum==='yeni').length;
     m.innerHTML = `<div class="count">${r.length} / ${db.firms.length} firma</div>`
-      + (routable && routable <= 300 ? `<button class="btn full" id="routeBtn" style="margin-bottom:10px">🧭 Bu ${routable} noktayı en kısa yola göre sırala</button>` : (routable > 300 ? `<div class="hint" style="margin:0 4px 8px">🧭 Rut sıralaması için ilçe seç ya da aramayı daralt (en fazla 300 nokta).</div>` : '')) + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
+      + (routable && routable <= 400 ? `<button class="btn full" id="routeBtn" style="margin-bottom:10px">🧭 Bu ${routable} noktayı en kısa yola göre sırala</button>` : (routable > 400 ? `<div class="hint" style="margin:0 4px 8px">🧭 Rut sıralaması için ilçe seç ya da aramayı daralt (en fazla 400 nokta).</div>` : '')) + (r.slice(0,400).map(firmRow).join('') || '<div class="empty">Sonuç yok</div>') + (r.length>400?`<div class="empty">İlk 400 gösteriliyor, aramayı daraltın.</div>`:'');
   }
   else if (tab==='today'){
     const t = today();
@@ -885,7 +885,9 @@ async function importFirms(file, fileName, quiet){
       map[headers[i]] = 'ad';
     }
     const defCity = Object.values(map).includes('sehir') ? '' : (ask('Dosyada şehir sütunu yok. Bu listedeki firmaların şehri nedir? (boş bırakabilirsin)', /istanbul/i.test(fileName)?'İstanbul':/izmir/i.test(fileName)?'İzmir':'') || '');
-    const idx = new Map(db.firms.map(f => [norm(f.ad)+'|'+norm(f.sehir), f]));
+    // Aynı adlı farklı şubeler (ör. aynı isimli pideciler) ayrı tutulur: anahtar ad + şehir + ilçe
+    const idx = new Map(db.firms.map(f => [norm(f.ad)+'|'+norm(f.sehir)+'|'+norm(f.ilce), f]));
+    const idxNoDist = new Map(db.firms.filter(f=>!f.ilce).map(f => [norm(f.ad)+'|'+norm(f.sehir), f]));
     let added=0, updated=0, skipped=0;
     for (const r of rows){
       const f = blankFirm();
@@ -897,7 +899,7 @@ async function importFirms(file, fileName, quiet){
       if (!f.ad){ skipped++; continue; }
       f.sehir = cleanCity(f.sehir || defCity);
       f.oncelik = (f.oncelik||'').toUpperCase().slice(0,1); if(!PRIORITIES.includes(f.oncelik)) f.oncelik='';
-      const key = norm(f.ad)+'|'+norm(f.sehir), ex = idx.get(key);
+      const key = norm(f.ad)+'|'+norm(f.sehir)+'|'+norm(f.ilce), ex = idx.get(key) || idxNoDist.get(norm(f.ad)+'|'+norm(f.sehir));
       if (ex){
         for (const k of ['ilce','adres','telefon','yetkili','eposta','sektor','lat','lng','oncelik','rut','harita']) if (!ex[k] && f[k]) ex[k]=f[k];
         ex.ekstra = Object.assign({}, f.ekstra, ex.ekstra); updated++;

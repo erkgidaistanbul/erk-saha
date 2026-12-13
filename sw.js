@@ -1,4 +1,4 @@
-const CACHE = 'erk-saha-v10';
+const CACHE = 'erk-saha-v11';
 const FILES = ['./', './index.html', './manifest.json', './xlsx.mini.min.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './hedef-listesi.xlsx', './fiyat-listesi.xlsx', './veri.json'];
 
