@@ -169,6 +169,8 @@ const PRICE_MAP = {
   birim: ['birim','unit','olcu','ölçü'],
   fiyat: ['fiyat','liste fiyati','liste fiyatı','birim fiyat','satis fiyati','satış fiyatı','price','tutar'],
   doviz: ['doviz','döviz','para birimi','currency','pb'],
+  grup:  ['grup','ürün grubu','urun grubu','kategori','group','category'],
+  isk:   ['iskonto','iskonto durumu','iskontosuz'],   // "Yok" yazan ürüne iskonto uygulanmaz
 };
 /* =========================================================== */
 
@@ -398,7 +400,7 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.7</p></div>`;
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.8</p></div>`;
   m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.dataset.s==='defaultDiscount' ? capDisc(i.value) : i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else { S.discounts[i.dataset.disc] = capDisc(i.value); i.value = S.discounts[i.dataset.disc]; } save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
@@ -578,32 +580,49 @@ function quoteBuilder(f){
   const sel = {}; // ürün index -> adet
   p.innerHTML = `<div class="panel"><b>Fiyat teklifi</b>
     <select id="qBrand">${br.map(b=>`<option>${esc(b)}</option>`).join('')}</select>
-    <label>Genel iskonto (tüm listeye) · en fazla %${MAX_ISKONTO}</label>
+    <label id="qDiscL">Genel iskonto (tüm listeye) · en fazla %${MAX_ISKONTO}</label>
     <div class="row" id="qChips">${Array.from({length:MAX_ISKONTO+1},(_,i)=>`<button class="btn sec" style="flex:1;padding:8px 0" data-qd="${i}">%${i}</button>`).join('')}</div>
     <input type="hidden" id="qDisc">
+    <label>Ürün grubu</label><select id="qGroup"></select>
     <input type="search" id="qSearch" placeholder="Ürün ara (kod / ad)">
-    <label class="chk"><input type="checkbox" id="qAll"> Markanın tüm listesini gönder</label>
+    <label class="chk"><input type="checkbox" id="qAll"> <span id="qAllT">Markanın tüm listesini gönder</span></label>
     <div id="qList" style="max-height:340px;overflow-y:auto"></div>
     <div id="qSum" class="banner" style="margin-top:8px"></div>
     <button class="btn wa full" id="qWa">WhatsApp'tan teklif gönder</button>
     <button class="btn sec full" id="qXls" style="margin-top:6px">Excel teklif dosyası paylaş</button>
     <p class="hint">Net fiyat = liste fiyatı − genel iskonto (KDV hariç). Personel en fazla %${MAX_ISKONTO} iskonto verebilir.</p></div>`;
   const brand = () => $('#qBrand').value;
+  const group = () => $('#qGroup').value;
+  const inScope = it => it.marka===brand() && (!group() || (it.grup||'')===group());
+  const fillGroups = () => {
+    const gs = [...new Set(prices.items.filter(it=>it.marka===brand()).map(it=>it.grup||''))].filter(Boolean);
+    $('#qGroup').innerHTML = `<option value="">Tüm gruplar</option>` + gs.map(g=>`<option>${esc(g)}</option>`).join('');
+    $('#qGroup').disabled = !gs.length;
+  };
+  const scopeName = () => brand() + (group() ? ' – ' + group() : '');
+  // Ürünleri grup başlıklarıyla sırala/grupla
+  const byGroup = L => { const m = new Map(); for (const x of L){ const g = (x.it||x).grup || ''; if (!m.has(g)) m.set(g, []); m.get(g).push(x); } return [...m.entries()]; };
   const disc = () => $('#qDisc').value==='' ? discountFor(brand()) : capDisc($('#qDisc').value);
-  const net = it => Math.round(it.fiyat * (1 - disc()/100) * 100) / 100;
+  const brandNoDisc = () => { const B = prices.items.filter(it=>it.marka===brand()); return B.length && B.every(it=>it.noDisc); };
+  const dOf = it => it.noDisc ? 0 : disc();
+  const net = it => Math.round(it.fiyat * (1 - dOf(it)/100) * 100) / 100;
+  const discLabel = () => brandNoDisc() ? 'iskontosuz net fiyat' : `%${disc()} iskonto`;
   const lines = () => {
-    if ($('#qAll').checked) return prices.items.filter(it=>it.marka===brand()).map(it=>({it, adet:0}));
+    if ($('#qAll').checked) return prices.items.filter(inScope).map(it=>({it, adet:0}));
     return Object.entries(sel).filter(([i,a])=>a>0 && prices.items[i].marka===brand()).map(([i,a])=>({it:prices.items[i], adet:a}));
   };
   const sum = () => {
     const L = lines(), tot = L.reduce((a,x)=>a + net(x.it)*x.adet, 0), cur = (L[0]&&L[0].it.doviz)||'TL';
-    $('#qSum').innerHTML = $('#qAll').checked ? `${esc(brand())} tüm liste: ${L.length} ürün, %${disc()} iskonto` : `${L.length} kalem · %${disc()} iskonto · Toplam: <b>${money(tot,cur)}</b> + KDV`;
+    $('#qSum').innerHTML = $('#qAll').checked ? `${esc(scopeName())} tüm liste: ${L.length} ürün, ${discLabel()}` : `${L.length} kalem · ${discLabel()} · Toplam: <b>${money(tot,cur)}</b> + KDV`;
   };
   const drawList = () => {
-    const d0 = disc(); $('#qChips').querySelectorAll('[data-qd]').forEach(b => { const on = +b.dataset.qd === d0; b.classList.toggle('sec', !on); });
+    const d0 = disc(), nd = brandNoDisc(); $('#qChips').querySelectorAll('[data-qd]').forEach(b => { const on = +b.dataset.qd === d0; b.classList.toggle('sec', !on); b.disabled = nd; });
+    $('#qChips').style.opacity = nd ? .35 : 1; $('#qDiscL').textContent = nd ? 'Bu markada iskonto yapılmaz (net fiyat)' : `Genel iskonto (tüm listeye) · en fazla %${MAX_ISKONTO}`;
     const q = norm($('#qSearch').value);
-    const items = prices.items.map((it,i)=>[it,i]).filter(([it])=>it.marka===brand() && (!q || norm(it.kod+' '+it.ad+' '+(it.grup||'')).includes(q)));
-    $('#qList').innerHTML = (items.slice(0,200).map(([it,i])=>`<div class="prod"><input type="checkbox" data-pi="${i}" ${sel[i]?'checked':''}><div class="pn"><b>${esc(it.ad)}</b><br><span class="hint">${esc(it.kod)} · liste ${money(it.fiyat,it.doviz)} → <b>${money(net(it),it.doviz)}</b>${it.birim?' / '+esc(it.birim):''}</span></div><input type="number" inputmode="numeric" min="0" data-pq="${i}" value="${sel[i]||''}" placeholder="adet"></div>`).join('') + (items.length>200?'<p class="hint">İlk 200 ürün. Aramayı daralt.</p>':'')) || '<p class="hint">Ürün yok.</p>';
+    $('#qAllT').textContent = group() ? `"${group()}" grubunun tüm listesini gönder` : 'Markanın tüm listesini gönder';
+    const items = prices.items.map((it,i)=>[it,i]).filter(([it])=>inScope(it) && (!q || norm(it.kod+' '+it.ad+' '+(it.grup||'')).includes(q)));
+    let lastG = null;
+    $('#qList').innerHTML = (items.slice(0,200).map(([it,i])=>{ const g = it.grup||''; const head = g && g!==lastG ? `<div class="hint" style="margin:10px 0 2px;font-weight:700;color:#1f3a5f">${esc(g)}</div>` : ''; lastG = g; return head + `<div class="prod"><input type="checkbox" data-pi="${i}" ${sel[i]?'checked':''}><div class="pn"><b>${esc(it.ad)}</b><br><span class="hint">${esc(it.kod)} · liste ${it.noDisc ? `<b>${money(it.fiyat,it.doviz)}</b> (iskontosuz)` : `${money(it.fiyat,it.doviz)} → <b>${money(net(it),it.doviz)}</b>`}${it.birim?' / '+esc(it.birim):''}</span></div><input type="number" inputmode="numeric" min="0" data-pq="${i}" value="${sel[i]||''}" placeholder="adet"></div>`; }).join('') + (items.length>200?'<p class="hint">İlk 200 ürün. Aramayı daralt.</p>':'')) || '<p class="hint">Ürün yok.</p>';
     $('#qList').querySelectorAll('[data-pi]').forEach(c => c.onchange = () => { const i=c.dataset.pi; sel[i] = c.checked ? (sel[i]||1) : 0; $(`[data-pq="${i}"]`).value = sel[i]||''; sum(); });
     $('#qList').querySelectorAll('[data-pq]').forEach(c => c.oninput = () => { const i=c.dataset.pq; sel[i] = Math.max(0, parseInt(c.value)||0); $(`[data-pi="${i}"]`).checked = sel[i]>0; sum(); });
     sum();
@@ -612,35 +631,38 @@ function quoteBuilder(f){
     const L = lines(), d = disc(), all = $('#qAll').checked;
     if (!L.length) return null;
     const cur = L[0].it.doviz || 'TL';
-    let t = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, *${brand()}* ürünleri için fiyat teklifimiz (%${d} iskontolu, KDV hariç):\n\n`;
-    if (all) t += L.slice(0,60).map(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}: ${money(net(x.it),x.it.doviz)}${x.it.birim?'/'+x.it.birim:''}`).join('\n') + (L.length>60?`\n…ve ${L.length-60} ürün daha (Excel dosyası ayrıca iletilecek)`:'');
-    else { t += L.map(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}\n   ${x.adet} ${x.it.birim||'adet'} × ${money(net(x.it),x.it.doviz)} = ${money(net(x.it)*x.adet,x.it.doviz)}`).join('\n');
+    let t = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, *${brand()}* ürünleri${group()?' ('+group()+')':''} için fiyat teklifimiz (${brandNoDisc() ? 'net fiyatlar' : '%'+d+' iskontolu'}, KDV hariç):\n\n`;
+    const G = byGroup(L), multi = G.length > 1 || (G[0] && G[0][0] && !group());
+    const block = (fmt, arr) => G.map(([g,xs]) => (multi && g ? `*${g}*\n` : '') + xs.map(fmt).join('\n')).join('\n\n');
+    if (all){ let n = 0; const cut = G.map(([g,xs]) => [g, xs.filter(()=>n++ < 60)]).filter(([,xs])=>xs.length);
+      t += cut.map(([g,xs]) => (multi && g ? `*${g}*\n` : '') + xs.map(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}: ${money(net(x.it),x.it.doviz)}${x.it.birim?'/'+x.it.birim:''}`).join('\n')).join('\n\n') + (L.length>60?`\n…ve ${L.length-60} ürün daha (Excel dosyası ayrıca iletilecek)`:''); }
+    else { t += block(x=>`• ${x.it.kod?x.it.kod+' ':''}${x.it.ad}\n   ${x.adet} ${x.it.birim||'adet'} × ${money(net(x.it),x.it.doviz)} = ${money(net(x.it)*x.adet,x.it.doviz)}`);
       t += `\n\n*Toplam: ${money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), cur)} + KDV*`; }
     t += `\n\nTeklif geçerlilik süresi: 15 gün.\nSaygılarımla,\n${S.rep?S.rep+' – ':''}${S.company}`;
     return t;
   };
   const record = (via) => {
     const L = lines(), d = disc();
-    const detay = `${brand()} · %${d} isk. · ${$('#qAll').checked ? 'tüm liste' : L.length + ' kalem, ' + money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), (L[0]&&L[0].it.doviz)||'TL') + ' + KDV'} · ${via}`;
+    const detay = `${scopeName()} · ${brandNoDisc() ? 'iskontosuz' : '%'+d+' isk.'} · ${$('#qAll').checked ? 'tüm liste' : L.length + ' kalem, ' + money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), (L[0]&&L[0].it.doviz)||'TL') + ' + KDV'} · ${via}`;
     f.sonuc = 'teklif'; logVisit(f, {sonuc:'teklif', not:'Fiyat teklifi: ' + detay});
-    f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'teklif', detay, kalemler:L.slice(0,300).map(x=>({kod:x.it.kod, ad:x.it.ad, adet:x.adet, net:net(x.it)}))});
+    f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'teklif', detay, kalemler:L.slice(0,300).map(x=>({kod:x.it.kod, grup:x.it.grup||'', ad:x.it.ad, adet:x.adet, net:net(x.it)}))});
     if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Teklif sonrası takip'; }
     save();
   };
-  $('#qBrand').onchange = () => { $('#qDisc').value = ''; drawList(); }; $('#qSearch').oninput = drawList; $('#qAll').onchange = drawList;
+  $('#qBrand').onchange = () => { $('#qDisc').value = ''; fillGroups(); drawList(); }; $('#qGroup').onchange = drawList; $('#qSearch').oninput = drawList; $('#qAll').onchange = drawList;
   $('#qChips').querySelectorAll('[data-qd]').forEach(b => b.onclick = () => { $('#qDisc').value = b.dataset.qd; drawList(); });
   $('#qWa').onclick = () => { const t = quoteText(); if (!t){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; } record('WhatsApp'); location.href = waLink(f.telefon, t); setTimeout(()=>openFirm(f.id,true), 800); };
   $('#qXls').onclick = () => {
     const L = lines(); if (!L.length){ alert('Ürün seç ya da "tüm liste"yi işaretle.'); return; }
     const d = disc(), all = $('#qAll').checked;
-    const rows = L.map(x=>({'Ürün kodu':x.it.kod, 'Ürün':x.it.ad, 'Birim':x.it.birim, 'Liste fiyatı':x.it.fiyat, 'İskonto %':d, 'Net fiyat':net(x.it), ...(all?{}:{'Adet':x.adet, 'Tutar':Math.round(net(x.it)*x.adet*100)/100}), 'Döviz':x.it.doviz||'TL'}));
-    const ws = XLSX.utils.aoa_to_sheet([[`${S.company} – Fiyat Teklifi`],[`Müşteri: ${f.ad}`],[`Tarih: ${fmtD(today())} · Marka: ${brand()} · KDV hariç · Geçerlilik 15 gün`],[]]);
+    const rows = L.map(x=>({'Ürün grubu':x.it.grup||'', 'Ürün kodu':x.it.kod, 'Ürün':x.it.ad, 'Birim':x.it.birim, 'Liste fiyatı':x.it.fiyat, 'İskonto %':dOf(x.it), 'Net fiyat':net(x.it), ...(all?{}:{'Adet':x.adet, 'Tutar':Math.round(net(x.it)*x.adet*100)/100}), 'Döviz':x.it.doviz||'TL'}));
+    const ws = XLSX.utils.aoa_to_sheet([[`${S.company} – Fiyat Teklifi`],[`Müşteri: ${f.ad}`],[`Tarih: ${fmtD(today())} · Marka: ${scopeName()} · KDV hariç · Geçerlilik 15 gün`],[]]);
     XLSX.utils.sheet_add_json(ws, rows, {origin:'A5'});
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Teklif');
     record('Excel');
     share(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `Teklif_${f.ad.replace(/[^\wğüşıöçĞÜŞİÖÇ]+/g,'_')}_${brand()}_${today()}.xlsx`);
   };
-  drawList();
+  fillGroups(); drawList();
 }
 
 /* ---------- Takvim hatırlatması (.ics) ---------- */
@@ -972,7 +994,7 @@ async function importPrices(file, fileName, quiet){
     if (!inv.marka && !quiet) defBrand = prompt('Dosyada marka sütunu yok. Bu liste hangi marka? (boş bırakırsan sayfa adı kullanılır)', fileName.replace(/\.\w+$/,'')) || '';
     const items = rows.map(r => ({
       marka: String(inv.marka ? r[inv.marka] : (defBrand || r.__sheet)).trim(),
-      grup: String(r['Grup'] ?? '').trim(), kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
+      grup: String(inv.grup ? r[inv.grup] : '').trim(), noDisc: inv.isk ? /^(yok|hayir|0|iskontosuz)$/.test(norm(r[inv.isk])) : false, kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
       birim: String(inv.birim ? r[inv.birim] : '').trim(), fiyat: num(r[inv.fiyat]), doviz: String(inv.doviz ? r[inv.doviz] : '').trim() || 'TL',
     })).filter(x => x.ad && x.fiyat > 0);
     const newBrands = new Set(items.map(x=>x.marka));
