@@ -144,6 +144,11 @@ const RESULT_ST = [
 const MAX_ISKONTO = 5;          // Saha personelinin verebileceği en yüksek iskonto (%)
 const REMIND_DAYS = 7;            // "Yetkili yok" sonrası hatırlatma (gün)
 const PRIORITIES = ['', 'A', 'B', 'C'];
+// Artık satılmayan markalar: fiyat, katalog, iskonto ve ürün önerilerinden silinir (telefonda kayıtlı olanlar ve eski yedekler dahil).
+// ortak: "Namet/Deliz (...)" gibi iki markalı önerilerde yalnız bu markaya ait ürünler.
+const KALDIRILAN = [{marka:'Deliz', ortak:['Kuru Et','Dana Cotto']}];
+const ONERI_ALANLARI = ['Kapı Açıcı Ürün','Ürün Portföyü'];
+const MARKALAR = ['Namet','TGB','Gourmesta','Sungusto','Tost Kafalı','Mr Waffle','Pratik Tabak','ERK'];
 // Hedef listesi Excel başlıkları -> uygulama alanları
 const HEADER_MAP = {
   ad:      ['firma','firma adi','unvan','ünvan','sirket','şirket','musteri','müşteri','isletme','işletme','ad','adi','name','company','bayi'],
@@ -197,6 +202,36 @@ function waNum(t){
 }
 const waLink = (tel, text) => `https://wa.me/${tel?waNum(tel):''}?text=${encodeURIComponent(text)}`;
 
+/* ---------- Kaldırılan markalar ---------- */
+const markaIle = (s, m) => (norm(s)+' ').startsWith(norm(m)+' ') || norm(s).startsWith(norm(m)+'/');
+const kaldirildi = s => KALDIRILAN.some(k => (' '+norm(s).replace(/[^a-z0-9]+/g,' ')+' ').includes(' '+norm(k.marka)+' '));
+// Metni parantez dışındaki "|", "," ve "+" ayraçlarından böler: [{ayrac, metin}]
+function onerileriBol(s){
+  const out = [{ayrac:'', metin:''}]; let d = 0;
+  for (const c of s){
+    if (c==='(') d++; else if (c===')') d = Math.max(0, d-1);
+    if (!d && '|,+'.includes(c)) out.push({ayrac:c, metin:''}); else out[out.length-1].metin += c;
+  }
+  return out.map(x => ({ayrac:x.ayrac, metin:x.metin.trim()}));
+}
+// Öneri metninden kaldırılan markayı ve ondan sonra gelen markasız ürünlerini çıkarır.
+function oneriTemizle(s){
+  if (!kaldirildi(s)) return s;
+  for (const k of KALDIRILAN){
+    s = s.replace(new RegExp(`([^\\s/|,+]+)/${k.marka} \\(([^)]*)\\)`, 'g'), (_, m, u) =>
+      `${m} (${u.split(',').map(x=>x.trim()).filter(x=>!k.ortak.some(o=>norm(o)===norm(x))).join(', ')})`);
+    let sil = false;
+    const kalan = onerileriBol(s).filter(x => {
+      if (markaIle(x.metin, k.marka)) sil = true;
+      else if (x.ayrac==='|' || MARKALAR.some(m => markaIle(x.metin, m))) sil = false;
+      return !sil;
+    });
+    s = kalan.map((x,i) => (!i ? '' : x.ayrac===',' ? ', ' : ` ${x.ayrac} `) + x.metin).join('');
+  }
+  return s;
+}
+function fiyatTemizle(p){ p.items = (p.items||[]).filter(x => !kaldirildi(x.marka) && !kaldirildi(x.ad)); return p; }
+
 /* ---------- Veri ---------- */
 let db = load();
 let prices = loadPrices();
@@ -205,13 +240,16 @@ function load(){
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.firms) return migrate(d); } catch(e){}
   return migrate({firms:[]});
 }
-function loadPrices(){ try { return JSON.parse(localStorage.getItem(PKEY)) || {items:[], updated:''}; } catch(e){ return {items:[], updated:''}; } }
+function loadPrices(){ try { return fiyatTemizle(JSON.parse(localStorage.getItem(PKEY)) || {items:[], updated:''}); } catch(e){ return {items:[], updated:''}; } }
 // Her firmada kalıcı id + guncelleme zamanı var: ileride ortak sunucuya senkron için hazır.
 function migrate(d){
   d.schema = 3;
   d.settings = Object.assign({rep:'', repTel:'', managerTel:'', company:'ERK', catalogs:[], discounts:{}, defaultDiscount:0, waIntro:'Merhaba, ERK olarak bugünkü görüşmemize istinaden'}, d.settings||{});
+  d.settings.catalogs = d.settings.catalogs.filter(c => !kaldirildi(c.marka));
+  for (const b of Object.keys(d.settings.discounts)) if (kaldirildi(b)) delete d.settings.discounts[b];
   for (const f of d.firms){
     f.ziyaretler = f.ziyaretler || []; f.ekstra = f.ekstra || {}; f.gonderimler = f.gonderimler || [];
+    for (const h of ONERI_ALANLARI) if (f.ekstra[h]){ f.ekstra[h] = oneriTemizle(String(f.ekstra[h])); if (!f.ekstra[h]) delete f.ekstra[h]; }
     if (f.pasif === undefined) f.pasif = false;
     if (!['yeni','ziyaret'].includes(f.durum)) f.durum = 'ziyaret';
     if (f.sonuc === undefined) f.sonuc = '';
@@ -923,7 +961,7 @@ async function importFirms(file, fileName, quiet){
       for (const h of headers){
         const v = String(r[h] ?? '').trim();
         if (map[h]) f[map[h]] = f[map[h]] ? f[map[h]] + ' ' + v : v;
-        else if (v && !/^__EMPTY/.test(h)) f.ekstra[h] = v;
+        else if (v && !/^__EMPTY/.test(h)){ const t = ONERI_ALANLARI.includes(h) ? oneriTemizle(v) : v; if (t) f.ekstra[h] = t; }
       }
       if (!f.ad){ skipped++; continue; }
       f.sehir = cleanCity(f.sehir || defCity);
@@ -954,7 +992,7 @@ function parseErkPrices(buf){
     if (hi < 0) continue;
     const H = A[hi].map(norm), cK = H.indexOf('kod'), cA = H.findIndex(h => /urun ad/.test(h)), cF = H.findIndex(h => /satis fiyat/.test(h));
     if (cA < 0) continue;
-    const BR = {'pratik tabak':'Pratik Tabak','namet':'Namet','gourmesta':'Gourmesta','sungusto':'Sungusto','mr waffle':'Mr Waffle','deliz':'Deliz'};
+    const BR = {'pratik tabak':'Pratik Tabak','namet':'Namet','gourmesta':'Gourmesta','sungusto':'Sungusto','mr waffle':'Mr Waffle'};
     let marka = '', grup = ''; const items = [];
     for (let i = hi+1; i < A.length; i++){
       const r = A[i], kod = String(r[cK] ?? '').trim(), ad = String(r[cA] ?? '').replace(/\s+/g,' ').trim();
@@ -975,8 +1013,9 @@ function parseErkPrices(buf){
 async function importPrices(file, fileName, quiet){
   try {
     const buf = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
-    const erk = parseErkPrices(buf);
+    let erk = parseErkPrices(buf);
     if (erk){
+      erk = fiyatTemizle({items:erk}).items;
       const nb = new Set(erk.map(x=>x.marka));
       prices.items = prices.items.filter(x => !nb.has(x.marka)).concat(erk);
       prices.updated = today(); savePrices(); render();
@@ -996,7 +1035,7 @@ async function importPrices(file, fileName, quiet){
       marka: String(inv.marka ? r[inv.marka] : (defBrand || r.__sheet)).trim(),
       grup: String(inv.grup ? r[inv.grup] : '').trim(), noDisc: inv.isk ? /^(yok|hayir|0|iskontosuz)$/.test(norm(r[inv.isk])) : false, kod: String(inv.kod ? r[inv.kod] : '').trim(), ad: String((inv.ad && r[inv.ad]) || (inv.kod && r[inv.kod]) || '').trim(),
       birim: String(inv.birim ? r[inv.birim] : '').trim(), fiyat: num(r[inv.fiyat]), doviz: String(inv.doviz ? r[inv.doviz] : '').trim() || 'TL',
-    })).filter(x => x.ad && x.fiyat > 0);
+    })).filter(x => x.ad && x.fiyat > 0 && !kaldirildi(x.marka) && !kaldirildi(x.ad));
     const newBrands = new Set(items.map(x=>x.marka));
     prices.items = prices.items.filter(x => !newBrands.has(x.marka)).concat(items);
     prices.updated = today(); savePrices(); render();
@@ -1039,7 +1078,7 @@ $('#fileRestore').addEventListener('change', async e => {
     const d = JSON.parse(await file.text());
     if (!d.firms) throw new Error('Geçersiz yedek');
     if (!confirm(`Yedekte ${d.firms.length} firma var. Mevcut veriler bununla DEĞİŞTİRİLSİN mi?`)) return;
-    if (d.prices){ prices = d.prices; savePrices(); delete d.prices; }
+    if (d.prices){ prices = fiyatTemizle(d.prices); savePrices(); delete d.prices; }
     db = migrate(d); save(); fillFilters(); render(); toast('Yedek yüklendi');
   } catch(err){ alert('Yedek okunamadı: ' + err.message); }
 });
