@@ -68,6 +68,11 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}
 table.mini td,table.mini th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
 table.mini .r{text-align:right;white-space:nowrap}
 .hint{font-size:13px;color:var(--mut)}
+.brands{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.brands button{border:2px solid var(--bd);background:#fff;color:inherit;border-radius:20px;padding:9px 14px;font-size:15px}
+.brands button.on{background:#16a085;border-color:#16a085;color:#fff;font-weight:600}
+.brands button.all{border-style:dashed}
+.miss{color:#c0392b;font-weight:600}
 .panel{background:#fff;border:2px solid var(--p);border-radius:12px;padding:12px;margin-top:10px}
 .banner{background:#fff4e5;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
 .banner.gray{background:#eceff3}
@@ -87,6 +92,7 @@ table.mini .r{text-align:right;white-space:nowrap}
       <select id="fCity"></select>
       <select id="fDist"></select>
       <select id="fStage"></select>
+      <select id="fBrand"></select>
       <select id="fActive">
         <option value="aktif">Aktifler</option>
         <option value="pasif">Pasifler</option>
@@ -232,6 +238,42 @@ function oneriTemizle(s){
 }
 function fiyatTemizle(p){ p.items = (p.items||[]).filter(x => !kaldirildi(x.marka) && !kaldirildi(x.ad)); return p; }
 
+/* ---------- Marka ilgisi ----------
+   f.markalar: noktanın ilgilendiği markalar (katalog/numune isteği, fiyat teklifi ya da karttan elle).
+   Gönderilen kataloglar f.gonderimler içinden okunur. */
+const markaBol = s => String(s||'').split(' · ')[0].replace(/ \+ numune$/,'').split(',').map(x=>x.trim()).filter(x=>x && x!=='katalog seçilmedi');
+const tekil = a => [...new Set(a)];
+// Marka alanı gelmeden önceki kayıtlardan markaları çıkarır.
+function eskiMarkalar(f){
+  return tekil([
+    ...f.ziyaretler.filter(v => v.sonuc==='katalog' && /^Katalog istendi: /.test(v.not||'')).flatMap(v => markaBol(v.not.slice(17))),
+    ...f.gonderimler.flatMap(g => g.tip==='katalog' ? markaBol(g.detay) : g.tip==='teklif' ? [String(g.detay||'').split(' · ')[0].split(' – ')[0].trim()].filter(Boolean) : []),
+  ]);
+}
+const gidenKatalog = f => tekil(f.gonderimler.filter(g => g.tip==='katalog').flatMap(g => g.markalar || markaBol(g.detay))).filter(b => !kaldirildi(b));
+const markaEksik = f => !f.pasif && ['katalog','teklif'].includes(f.sonuc) && !f.markalar.length;
+function markaEkle(f, L){ f.markalar = tekil([...f.markalar, ...L]); }
+// Seçilebilecek markalar: fiyat listesi + kataloglar (kataloğu olmayan marka da seçilebilir)
+function tumMarkalar(){
+  const m = new Map();
+  for (const b of [...prices.items.map(p=>p.marka), ...db.settings.catalogs.map(c=>c.marka)]) if (b && !m.has(norm(b))) m.set(norm(b), b);
+  return (m.size ? [...m.values()] : MARKALAR.slice()).sort((a,b)=>a.localeCompare(b,'tr'));
+}
+// Dokunmatik marka düğmeleri; seçim değişince onChange(seçilenler) çağrılır.
+function markaSecici(el, secili, onChange){
+  const all = tekil([...tumMarkalar(), ...secili]), sel = new Set(secili);
+  const draw = () => {
+    el.innerHTML = all.map((b,i)=>`<button type="button" data-b="${i}" class="${sel.has(b)?'on':''}">${sel.has(b)?'✓ ':''}${esc(b)}</button>`).join('')
+      + `<button type="button" class="all" data-b="all">${sel.size===all.length?'Seçimi temizle':'Hepsi'}</button>`;
+    el.querySelectorAll('[data-b]').forEach(x => x.onclick = () => {
+      if (x.dataset.b==='all'){ if (sel.size===all.length) sel.clear(); else all.forEach(b=>sel.add(b)); }
+      else { const b = all[+x.dataset.b]; if (sel.has(b)) sel.delete(b); else sel.add(b); }
+      draw(); onChange(all.filter(b=>sel.has(b)));
+    });
+  };
+  draw();
+}
+
 /* ---------- Veri ---------- */
 let db = load();
 let prices = loadPrices();
@@ -254,6 +296,8 @@ function migrate(d){
     if (!['yeni','ziyaret'].includes(f.durum)) f.durum = 'ziyaret';
     if (f.sonuc === undefined) f.sonuc = '';
     if (!f.kaynak) f.kaynak = 'liste';
+    if (!f.markalar){ f.markalar = eskiMarkalar(f); if (f.markalar.length) f.guncelleme = new Date().toISOString(); }
+    f.markalar = f.markalar.filter(b => !kaldirildi(b));
     delete f.satis;
   }
   return d;
@@ -286,15 +330,19 @@ function fillFilters(){
   $('#fDist').value = dists.includes(d) ? d : '';
   $('#fStage').innerHTML = '<option value="">Tüm durumlar</option><option value="yeni">Ziyaret edilmedi</option><option value="ziyaret">Ziyaret edildi (sonuçsuz)</option>' + RESULT_ST.map(x=>`<option value="${x.k}">↳ ${x.t}</option>`).join('');
   $('#fStage').value = s;
+  const b = $('#fBrand').value, bs = tekil([...tumMarkalar(), ...db.firms.flatMap(f=>f.markalar)]);
+  $('#fBrand').innerHTML = '<option value="">Tüm markalar</option><option value="?">⚠ Marka girilmemiş</option>' + bs.map(x=>`<option value="${esc(x)}">🏷 ${esc(x)}</option>`).join('');
+  $('#fBrand').value = b==='?' || bs.includes(b) ? b : '';
 }
-['#q','#fCity','#fDist','#fStage','#fActive','#fSrc'].forEach(id => $(id).addEventListener('input', () => { if(id==='#fCity') fillFilters(); render(); }));
+['#q','#fCity','#fDist','#fStage','#fBrand','#fActive','#fSrc'].forEach(id => $(id).addEventListener('input', () => { if(id==='#fCity') fillFilters(); render(); }));
 
 function lastVisit(f){ return f.ziyaretler.length ? f.ziyaretler[f.ziyaretler.length-1].tarih : ''; }
 function filtered(){
-  const q = norm($('#q').value), src = $('#fSrc').value, c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value, a = $('#fActive').value, so = $('#fSort').value;
+  const q = norm($('#q').value), src = $('#fSrc').value, c = $('#fCity').value, d = $('#fDist').value, s = $('#fStage').value, a = $('#fActive').value, mb = $('#fBrand').value, so = $('#fSort').value;
   const r = db.firms.filter(f =>
     (!c || f.sehir===c) && (!d || f.ilce===d) && (!src || f.kaynak===src) &&
     (!a || (a==='pasif') === !!f.pasif) &&
+    (!mb || (mb==='?' ? markaEksik(f) : f.markalar.includes(mb))) &&
     (!s || (f.durum==='yeni' ? s==='yeni' : (f.sonuc ? f.sonuc===s : s==='ziyaret'))) &&
     (!q || norm([f.ad,f.ilce,f.sehir,f.yetkili,f.telefon,f.adres,f.sektor,f.not].join(' ')).includes(q)));
   const cmp = {
@@ -332,6 +380,7 @@ function firmRow(f){
       <div class="n">${f.oncelik?`<b>[${esc(f.oncelik)}]</b> `:''}${esc(f.ad)}</div>
       <div class="m">${dist(f)!=null?`<b>${fmtKm(dist(f))}</b> · `:''}${esc(meta)}${line2?' · '+esc(line2):''}</div>
       <div class="m">${badges(f)}</div>
+      ${f.markalar.length?`<div class="m">🏷 <b>${esc(f.markalar.join(', '))}</b></div>`:markaEksik(f)?'<div class="m miss">🏷 Marka girilmemiş</div>':''}
       ${lv||f.hatirlatma?`<div class="m">${lv?'son ziyaret: '+fmtD(lv):''}${f.hatirlatma?` · <span class="${due?'due':''}">🔔 ${fmtD(f.hatirlatma)}</span>`:''}</div>`:''}
     </div></div>`;
 }
@@ -393,7 +442,15 @@ function renderStats(m){
   h += `</table></div>`;
   const sent = db.firms.flatMap(f=>f.gonderimler);
   h += `<div class="card"><b>Gönderimler</b><div class="kv">Katalog gönderimi: ${sent.filter(x=>x.tip==='katalog').length}</div><div class="kv">Fiyat teklifi: ${sent.filter(x=>x.tip==='teklif').length}</div></div>`;
+  const mb = tekil([...tumMarkalar(), ...db.firms.flatMap(f=>f.markalar)]).map(b => [b, db.firms.filter(f=>f.markalar.includes(b)).length, db.firms.filter(f=>gidenKatalog(f).includes(b)).length]).sort((a,b)=>b[1]-a[1]);
+  const eksik = db.firms.filter(markaEksik).length;
+  h += `<div class="card"><b>Marka ilgisi</b><p class="hint">Markaya dokun, ilgilenen noktalar listelensin.</p>
+    <table class="mini"><tr><th>Marka</th><th class="r">İlgilenen nokta</th><th class="r">Katalog giden</th></tr>
+    ${mb.map(([b,n,k])=>`<tr data-mb="${esc(b)}"><td><a href="#">${esc(b)}</a></td><td class="r"><b>${n}</b></td><td class="r">${k}</td></tr>`).join('')}
+    ${eksik?`<tr data-mb="?"><td><a href="#" class="miss">Marka girilmemiş</a></td><td class="r"><b>${eksik}</b></td><td class="r"></td></tr>`:''}</table></div>`;
   m.innerHTML = h;
+  m.querySelectorAll('[data-mb]').forEach(x => x.onclick = e => { e.preventDefault();
+    ['#q','#fCity','#fDist','#fStage','#fSrc','#fActive'].forEach(i => $(i).value = ''); fillFilters(); $('#fBrand').value = x.dataset.mb; tab = 'list'; window.scrollTo(0,0); render(); });
 }
 
 function brands(){ return [...new Set(prices.items.map(p=>p.marka).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr')); }
@@ -438,7 +495,7 @@ function renderSettings(m){
   <div class="card"><b>Diğer</b>
     <div class="row"><button class="btn sec" onclick="loadSample()">Örnek veri yükle</button><button class="btn red" onclick="wipe()">Tüm firmaları sil</button></div>
     <p class="hint">iPhone'a kurmak için Safari'de aç → Paylaş ⬆︎ → "Ana Ekrana Ekle".</p>
-    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.8</p></div>`;
+    <p class="hint">${db.firms.length} firma, ${db.firms.reduce((a,f)=>a+f.ziyaretler.length,0)} kayıt · sürüm 2.9</p></div>`;
   m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => { S[i.dataset.s] = i.dataset.s==='defaultDiscount' ? capDisc(i.value) : i.type==='number' ? num(i.value) : i.value.trim(); save(); render(); toast('Kaydedildi'); }));
   m.querySelectorAll('[data-disc]').forEach(i => i.addEventListener('change', () => { if (i.value==='') delete S.discounts[i.dataset.disc]; else { S.discounts[i.dataset.disc] = capDisc(i.value); i.value = S.discounts[i.dataset.disc]; } save(); toast('İskonto kaydedildi'); }));
   m.querySelectorAll('[data-ci]').forEach(i => i.addEventListener('change', () => { S.catalogs[+i.dataset.ci][i.dataset.cf] = i.value.trim(); save(); toast('Kaydedildi'); }));
@@ -490,7 +547,12 @@ function openFirm(id, keepScroll){
     ${f.durum==='ziyaret'?`
     <label>2. Aşama: Sonuç</label>
     <div class="stgrid">${RESULT_ST.map(s=>`<button data-res="${s.k}" class="${f.sonuc===s.k?'on':''}" style="background:${s.c}">${s.ic} ${s.t}</button>`).join('')}</div>
-    <div id="panel"></div>`:''}
+    <div id="panel"></div>
+    <div class="card" style="margin-top:10px"><b>🏷 İlgilendiği markalar</b>
+      <div class="kv" id="mbTxt"></div>
+      ${gidenKatalog(f).length?`<div class="kv"><span>Gönderilen kataloglar:</span> ${esc(gidenKatalog(f).join(', '))}</div>`:''}
+      <div id="mbSec" class="brands" hidden></div>
+      <button class="btn sec full" id="mbEdit" style="margin-top:6px">Markaları düzenle</button></div>`:''}
 
     <div class="row">
       <div><label>Öncelik</label><select id="prio">${PRIORITIES.map(p=>`<option ${f.oncelik===p?'selected':''} value="${p}">${p||'—'}</option>`).join('')}</select></div>
@@ -517,6 +579,12 @@ function openFirm(id, keepScroll){
     touch(); openFirm(f.id, true); if (f.durum==='ziyaret') toast('Ziyaret kaydedildi. Sonucu seç.');
   });
   sh.querySelectorAll('[data-res]').forEach(b => b.onclick = () => showPanel(f, b.dataset.res));
+  if ($('#mbEdit')){
+    const yaz = () => $('#mbTxt').innerHTML = f.markalar.length ? `<b>${esc(f.markalar.join(', '))}</b>` : `<span class="${markaEksik(f)?'miss':'hint'}">Henüz marka girilmemiş</span>`;
+    yaz();
+    $('#mbEdit').onclick = () => { const el = $('#mbSec'); el.hidden = !el.hidden; $('#mbEdit').textContent = el.hidden ? 'Markaları düzenle' : 'Tamam';
+      if (!el.hidden) markaSecici(el, f.markalar, L => { f.markalar = L; touch(); yaz(); }); };
+  }
   $('#prio').onchange = e => { f.oncelik = e.target.value; touch(); };
   $('#rem').onchange = e => { f.hatirlatma = e.target.value; touch(); };
   $('#note').onchange = e => { f.not = e.target.value; touch(); };
@@ -571,30 +639,38 @@ function showPanel(f, k){
     };
   }
   else if (k==='katalog'){
-    const cats = S.catalogs.filter(c=>c.marka);
+    const link = b => (S.catalogs.find(c => norm(c.marka)===norm(b) && c.url) || {}).url;
+    let sel = [];
     p.innerHTML = `<div class="panel"><b>Numune / katalog istendi</b>
-      ${cats.length ? `<p class="hint">Gönderilecek marka kataloglarını seç:</p>` + cats.map((c,i)=>`<label class="chk"><input type="checkbox" data-cat="${i}"> ${esc(c.marka)}</label>`).join('')
-        : `<p class="hint">Henüz katalog tanımlı değil. Ayarlar > Marka katalogları'ndan ekle.</p>`}
+      <p class="hint" style="margin:4px 0 0">Hangi marka(lar) ile ilgilendi? Hepsine dokun.</p>
+      <div class="brands" id="pBrands"></div>
+      <p class="hint" id="pNoLink"></p>
       <label class="chk"><input type="checkbox" id="pSample"> Numune de istendi</label>
-      <label>Ek mesaj</label><textarea id="pNote" rows="2"></textarea>
-      <button class="btn wa full" id="pSend" style="margin-top:8px">WhatsApp'tan gönder</button>
-      <button class="btn sec full" id="pSave" style="margin-top:6px">Göndermeden kaydet</button></div>`;
-    const build = () => {
-      const sel = [...p.querySelectorAll('[data-cat]:checked')].map(x=>cats[+x.dataset.cat]);
-      const lines = sel.map(c=>`• ${c.marka}: ${c.url}`).join('\n');
-      const txt = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, ${sel.length?'talep ettiğiniz katalogları paylaşıyorum:\n\n'+lines:'iletişimde olalım.'}${$('#pSample').checked?'\n\nNumuneleriniz en kısa sürede iletilecektir.':''}${$('#pNote').value.trim()?'\n\n'+$('#pNote').value.trim():''}\n\nSaygılarımla,\n${S.rep?S.rep+' – ':''}${S.company}`;
-      return {sel, txt};
-    };
-    const record = (sent) => {
-      const {sel} = build();
-      const detay = (sel.map(c=>c.marka).join(', ') || 'katalog seçilmedi') + ($('#pSample').checked?' + numune':'');
-      setResult('Katalog istendi: ' + detay);
-      if (sent) f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'katalog', detay});
+      <label>WhatsApp mesajına ek not</label><textarea id="pNote" rows="2"></textarea>
+      <button class="btn wa full" id="pSend" style="margin-top:8px">Kataloğu WhatsApp'tan gönder</button>
+      <button class="btn full" id="pOwn" style="margin-top:6px">Kataloğu kendim ilettim, kaydet</button>
+      <button class="btn sec full" id="pSave" style="margin-top:6px">Sadece istendi, henüz gitmedi</button></div>`;
+    markaSecici($('#pBrands'), [], L => { sel = L; const yok = L.filter(b=>!link(b));
+      $('#pNoLink').textContent = yok.length ? `Uygulamada kataloğu olmayan: ${yok.join(', ')}. WhatsApp mesajına eklenmez, kendin iletmelisin.` : ''; });
+    const secildi = () => { if (sel.length) return true; alert('Önce hangi marka ile ilgilendiğini seç.'); return false; };
+    // giden: kataloğu müşteriye ulaşan markalar
+    const record = (giden, via) => {
+      markaEkle(f, sel);
+      setResult('Katalog istendi: ' + sel.join(', ') + ($('#pSample').checked?' + numune':''));
+      if (giden.length) f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'katalog', markalar:giden, detay:giden.join(', ') + ' · ' + via});
       if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Katalog sonrası takip'; }
       save();
     };
-    $('#pSend').onclick = () => { if (!f.telefon && !confirm('Firmanın telefonu yok. WhatsApp\'ta kişiyi kendin seçeceksin. Devam?')) return; const {txt} = build(); record(true); location.href = waLink(f.telefon, txt); setTimeout(()=>openFirm(f.id,true), 800); };
-    $('#pSave').onclick = () => { record(false); toast('Kaydedildi'); openFirm(f.id, true); };
+    $('#pSend').onclick = () => {
+      if (!secildi()) return;
+      const L = sel.filter(link), numune = $('#pSample').checked, note = $('#pNote').value.trim();
+      if (!L.length && !numune){ alert('Seçtiğin markaların uygulamada kataloğu yok. Kataloğu kendin ilettiysen "Kataloğu kendim ilettim" düğmesine bas.'); return; }
+      if (!f.telefon && !confirm('Firmanın telefonu yok. WhatsApp\'ta kişiyi kendin seçeceksin. Devam?')) return;
+      const txt = `${S.waIntro}${f.yetkili?' '+f.yetkili+' Bey/Hanım':''}, ${L.length?'talep ettiğiniz katalogları paylaşıyorum:\n\n'+L.map(b=>`• ${b}: ${link(b)}`).join('\n'):'iletişimde olalım.'}${numune?'\n\nNumuneleriniz en kısa sürede iletilecektir.':''}${note?'\n\n'+note:''}\n\nSaygılarımla,\n${S.rep?S.rep+' – ':''}${S.company}`;
+      record(L, 'WhatsApp'); location.href = waLink(f.telefon, txt); setTimeout(()=>openFirm(f.id,true), 800);
+    };
+    $('#pOwn').onclick = () => { if (!secildi()) return; record(sel, 'kendisi iletti'); toast('Kaydedildi'); openFirm(f.id, true); };
+    $('#pSave').onclick = () => { if (!secildi()) return; record([], ''); toast('Kaydedildi'); openFirm(f.id, true); };
   }
   else if (k==='teklif'){ quoteBuilder(f); }
   else if (k==='siparis'){
@@ -682,7 +758,7 @@ function quoteBuilder(f){
   const record = (via) => {
     const L = lines(), d = disc();
     const detay = `${scopeName()} · ${brandNoDisc() ? 'iskontosuz' : '%'+d+' isk.'} · ${$('#qAll').checked ? 'tüm liste' : L.length + ' kalem, ' + money(L.reduce((a,x)=>a+net(x.it)*x.adet,0), (L[0]&&L[0].it.doviz)||'TL') + ' + KDV'} · ${via}`;
-    f.sonuc = 'teklif'; logVisit(f, {sonuc:'teklif', not:'Fiyat teklifi: ' + detay});
+    markaEkle(f, [brand()]); f.sonuc = 'teklif'; logVisit(f, {sonuc:'teklif', not:'Fiyat teklifi: ' + detay});
     f.gonderimler.push({tarih:today(), kayit:new Date().toISOString(), tip:'teklif', detay, kalemler:L.slice(0,300).map(x=>({kod:x.it.kod, grup:x.it.grup||'', ad:x.it.ad, adet:x.adet, net:net(x.it)}))});
     if (!f.hatirlatma){ f.hatirlatma = addDays(today(), REMIND_DAYS); f.hatirlatmaNot = 'Teklif sonrası takip'; }
     save();
@@ -911,7 +987,7 @@ function editFirm(id){
   if (!isNew) $('#delF').onclick = () => { if(confirm(`"${f.ad}" ve tüm kayıtları silinsin mi?`)){ db.firms = db.firms.filter(x=>x.id!==id); save(); closeSheet(); } };
 }
 function blankFirm(){
-  return {id:uid(), ad:'', sehir:'', ilce:'', adres:'', telefon:'', yetkili:'', eposta:'', sektor:'', oncelik:'', durum:'yeni', sonuc:'', pasif:false, pasifNeden:'', hatirlatma:'', hatirlatmaNot:'', not:'', ekstra:{}, ziyaretler:[], gonderimler:[], kaynak:'liste', rut:'', harita:'', lat:'', lng:'', olusturma:new Date().toISOString(), guncelleme:''};
+  return {id:uid(), ad:'', sehir:'', ilce:'', adres:'', telefon:'', yetkili:'', eposta:'', sektor:'', oncelik:'', durum:'yeni', sonuc:'', pasif:false, pasifNeden:'', hatirlatma:'', hatirlatmaNot:'', not:'', ekstra:{}, ziyaretler:[], gonderimler:[], markalar:[], kaynak:'liste', rut:'', harita:'', lat:'', lng:'', olusturma:new Date().toISOString(), guncelleme:''};
 }
 
 /* ---------- İçe / dışa aktarma ---------- */
@@ -1051,7 +1127,7 @@ async function loadBundled(path, fn){
 function exportXlsx(){
   const firms = db.firms.map(f => ({
     'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Adres': f.adres, 'Telefon': f.telefon, 'Yetkili': f.yetkili, 'E-posta': f.eposta, 'Sektör': f.sektor,
-    'Öncelik': f.oncelik, '1. Aşama': vst(f.durum).t, '2. Aşama': (rst(f.sonuc)||{}).t||'', 'Kaynak': f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', 'Konum': f.lat&&f.lng?f.lat+','+f.lng:'', 'Aktif/Pasif': f.pasif?'Pasif':'Aktif', 'Pasif nedeni': f.pasifNeden||'',
+    'Öncelik': f.oncelik, '1. Aşama': vst(f.durum).t, '2. Aşama': (rst(f.sonuc)||{}).t||'', 'İlgilendiği markalar': f.markalar.join(', '), 'Gönderilen kataloglar': gidenKatalog(f).join(', '), 'Kaynak': f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', 'Konum': f.lat&&f.lng?f.lat+','+f.lng:'', 'Aktif/Pasif': f.pasif?'Pasif':'Aktif', 'Pasif nedeni': f.pasifNeden||'',
     'Kayıt sayısı': f.ziyaretler.length, 'Son ziyaret': lastVisit(f), 'Hatırlatma': f.hatirlatma||'', 'Hatırlatma notu': f.hatirlatmaNot||'', 'Not': f.not, ...f.ekstra }));
   const visits = db.firms.flatMap(f => f.ziyaretler.map(v => ({
     'Tarih': v.tarih, 'Firma': f.ad, 'Şehir': f.sehir, 'İlçe': f.ilce, 'Sonuç': v.sonuc?(rst(v.sonuc)||{}).t:'', 'Not': v.not, 'Temsilci': v.temsilci, 'Konum': v.konum||'' }))).sort((a,b)=>a['Tarih'].localeCompare(b['Tarih']));
@@ -1187,8 +1263,9 @@ async function syncNow(manual){
   if (!P.length && !touched.length){ if (manual) toast('Gönderilecek yeni kayıt yok'); return; }
   syncing = true;
   try {
+    // Noktalar tablosunun eski "Rut Günü" sütunu (rut) artık "İlgilendiği Markalar"ı taşır; Apps Script değişmeden çalışır.
     const now = new Date().toISOString();
-    const body = {kayitlar: P.map(x=>x.k), noktalar: touched.slice(0, 500).map(f => ({id:f.id, ad:f.ad, sehir:f.sehir, ilce:f.ilce, rut:'', oncelik:f.oncelik||'',
+    const body = {kayitlar: P.map(x=>x.k), noktalar: touched.slice(0, 500).map(f => ({id:f.id, ad:f.ad, sehir:f.sehir, ilce:f.ilce, rut:f.markalar.join(', '), oncelik:f.oncelik||'',
       kaynak:f.kaynak==='saha'?'Sahadan eklendi':'Hedef listesi', asama1:vst(f.durum).t, asama2:(rst(f.sonuc)||{}).t||'', aktif:f.pasif?'Pasif':'Aktif',
       sonZiyaret:lastVisit(f), temsilci:db.settings.rep||'', hatirlatma:f.hatirlatma||'', telefon:f.telefon||'', konum:f.lat&&f.lng?f.lat+','+f.lng:'', guncelleme:f.guncelleme||''}))};
     const r = await fetch(S.syncUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
